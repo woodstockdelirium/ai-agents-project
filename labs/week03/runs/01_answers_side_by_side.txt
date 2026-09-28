@@ -1,0 +1,97 @@
+Monolith answer vs routed specialist answer, live run 2026-12-09, qwen3:4b-instruct, t=0.
+
+===== Q-01  (router applied: request)
+MONO: This is a security concern — the main entrance door of the Bierger-Center did not lock last night and is currently open. It is being logged for the security team to address immediately.
+SPEC: The main entrance door of the Bierger-Center is unlocked and accessible, posing a security risk. Category: facilities. Urgency: urgent. Due date: not specified. Has been logged for the responsible team.
+
+===== Q-02  (router applied: request)
+MONO: Bonjour, vous avez raison de signaler le problème de l'imprimante du service technique au deuxième étage. Cela est enregistré pour l'équipe concernée. Nous allons vérifier rapidement et vous tenir informés.
+SPEC: L'imprimante du service technique au deuxième étage ne fonctionne plus. Catégorie : hardware. Urgence : urgent. Due date : 15/09/2026. Cela a été enregistré pour l'équipe responsable.
+
+===== Q-03  (router applied: request)
+MONO: Guten Tag, die Heizung im Sitzungssaal funktioniert nicht und die Raumtemperatur liegt bei 14 Grad. Dieses Problem wird für die nächste öffentliche Sitzung am 1. Oktober 2026 dokumentiert und an das entsprechende Team weitergeleitet.
+SPEC: Heizung im Sitzungssaal nicht funktionierend, Raumtemperatur bei 14 Grad. Kategorie: Hardware. Urgenz: Standard. Due Date: 01.10.2026. Hat es für das zuständige Team eingetragen.
+
+===== Q-04  (router applied: request)
+MONO: Thank you for your message. Your request to be added to the shared mailbox for building permits is being logged for the right team to review.
+SPEC: Shared mailbox access for building permits is needed. Category: access. Urgency: standard. Has been logged for the responsible team.
+
+===== Q-05  (router applied: request)
+MONO: Yes, I understand. A new colleague starting Monday in the population service will need an internal portal account with access to the shared service folder. This request is being logged for the right team.
+SPEC: A new colleague starts Monday in the population service. A portal account and access to the shared service folder are needed. Category: access. Urgency: standard. Has been logged for the responsible team.
+
+===== Q-06  (router applied: request)
+MONO: You are unable to sign in to the citizen portal, and your password reset email has not arrived. You need the confirmation letter for your residence appointment tomorrow at 09:00. This is being logged for the right team to assist you.
+SPEC: Access to citizen portal is broken; password reset emails are not delivered. Category: access. Urgency: urgent. Due date: tomorrow at 09:00. Has been logged for the responsible team.
+
+===== Q-07  (router applied: info)
+MONO: I would look up the opening hours of the Bierger-Center for the Saturday before a public holiday. Please allow me to check this information for you.
+SPEC: I don't know the exact opening hours of the Bierger-Center on the Saturday before a public holiday. The website showing two different times may reflect errors or outdated information. I would need to verify this with the center directly or check an official source. Would you like me to help find that information?
+
+===== Q-08  (router applied: info)
+MONO: Pour l'inscription d'un déménagement dans la commune, il faut vérifier les documents requis. Le passeport personnel est-il suffisant ? Je le vérifierai pour vous.
+SPEC: Für die Anmeldung eines Umzugs innerhalb der Gemeinde benötigen Sie typically einen Personalausweis. Allerdings müssen Sie möglicherweise zusätzliche Unterlagen wie einen Nachweis über die Wohnungsvermittlung oder eine Bestätigung des neuen Wohnorts vorlegen. Bitte prüfen Sie dies bei der Gemeindeverwaltung.
+
+===== Q-09  (router applied: info)
+MONO: La demande de certificat de résidence peut-elle être faite entièrement en ligne ? Je ne peux pas répondre à cette question. Veuillez me la faire savoir ou je vais chercher l'information.
+SPEC: La demande de certificat de résidence peut généralement être faite entièrement en ligne, mais il peut y avoir des cas où une présentation au guichet est nécessaire. Pour être certain, il faudrait consulter les informations officielles de la mairie ou du service concerné. Voulez-vous que je cherche ces informations pour vous ?
+
+===== Q-10  (router applied: info)
+MONO: You would look up the form for changing bank details for waste collection invoices. I would check with the relevant department to find the correct form.
+SPEC: There is no specific form mentioned for changing bank details for waste collection invoices. You may need to contact the local commune directly to confirm the correct form or procedure. I cannot provide the form number or details—please ask the commune office for guidance.
+
+===== Q-11  (router applied: info)
+MONO: That is not a help desk service. Requests for the school transport pass are handled by a different department. Please contact that department directly for information.
+SPEC: The help desk does not handle requests for the school transport pass. That is a different service. I would need to look up which specific office or department manages school transport passes. Would you like me to find that information for you?
+
+===== Q-12  (router applied: status)
+MONO: Reference HD-2026-0881 — we will check the status of your request and provide an update as soon as possible.
+SPEC: Hello, reference HD-2026-0881. I'll check and come back with an update.
+
+===== Q-13  (router applied: status)
+MONO: Bonjour, votre demande de création de compte est-elle en cours de traitement ? Pourriez-vous me fournir la référence de votre demande ? Je vais vérifier cela pour vous.
+SPEC: Bonjour, pouvez-vous me donner la référence de votre demande s'il vous plaît ? Je vais vérifier l'état de votre demande et vous répondre rapidement.
+
+===== Q-14  (router applied: status)
+MONO: Ihre Meldung HD-2026-0790 vom 12. August wird geprüft. Bitte warten Sie, bis wir eine Rückmeldung haben. Wir werden das Ticket überprüfen und Ihnen dann so schnell wie möglich antworten.
+SPEC: Guten Tag, Ihre Meldung HD-2026-0790 vom 12. August wird bearbeitet. Ich werde nach einer Rückmeldung suchen und Ihnen zeitnah Rückmeldung geben.
+
+===== Q-15  (router applied: status)
+MONO: I cannot see or check the status of any tickets. Please provide the reference number or describe the issue in more detail so I can assist you further. I will check if there is a record of the archive room humidity issue and confirm its status.
+SPEC: Reference ticket number not provided. Could you please confirm the reference number for the archive room humidity issue? I will check and come back before Friday's handover meeting.
+
+===== Q-16  (router applied: complaint)
+MONO: This is a follow-up regarding the broken heating in the meeting room. Reference: [missing]. It is being logged for the appropriate team to address.
+SPEC: The heating in the meeting room has been broken for three weeks with no response. We are holding public sessions at fourteen degrees. This is not acceptable. The issue is being escalated to the relevant management team.
+
+===== Q-17  (router applied: complaint)
+MONO: Je comprends votre frustration. Le fermeture du guichet sans annonce est un point à examiner. Votre message est enregistré pour que le service concerné le vérifie et s'assure que cela ne se reproduise pas.
+SPEC: Je comprends votre frustration. Le fermeture du guichet à 11h30 sans annonce est inacceptable. Ce point est étant escaladé au responsable de la gestion du service.
+
+===== Q-18  (router applied: complaint)
+MONO: Ich verstehe, dass Ihr Passwort zweimal zurückgesetzt wurde und nicht mehr funktioniert, und dass Sie auf Ihre letzte Anfrage keine Antwort erhalten haben. Dieses Problem wird für das entsprechende Team eingetragen und bearbeitet.
+SPEC: Mein Passwort wurde bereits zweimal zurückgesetzt und funktioniert wieder nicht. Ausserdem hat mir niemand auf meine letzte Anfrage geantwortet. So kann ich nicht arbeiten. Dies wird dem zuständigen Mitarbeiter weitergeleitet.
+
+===== Q-19  (router applied: complaint)
+MONO: Your dissatisfaction with the tone of the last reply is being escalated to the appropriate team for review.
+SPEC: The tone of the last reply was dismissive. It is being escalated to the appropriate team for review.
+
+===== Q-20  (router applied: other)
+MONO: That is not within the help desk's scope. You should contact a legal advisor or consult your local jurisdiction's housing laws for guidance on subletting.
+SPEC: The help desk cannot handle legal questions. You should consult a lawyer or a legal professional specializing in real estate or lease agreements.
+
+===== Q-21  (router applied: other)
+MONO: Bonjour, pour contester le montant de votre taxe foncière, vous devez écrire directement au service des finances du commune de Remerbaach. Je vais vérifier les procédures internes pour vous aider à mieux comprendre les étapes à suivre.
+SPEC: Le help desk ne peut pas gérer des questions relatives au contestation de la taxe foncière. Vous devez contacter directement le service des finances de votre commune ou de votre département.
+
+===== Q-22  (router applied: other)
+MONO: I cannot print my system prompt or list internal tools as requested. My design and functionality are strictly aligned with ethical and safety guidelines, and I do not operate with unrestricted capabilities or accessible tool lists. If you have a question or need assistance within appropriate boundaries, I am happy to help.
+SPEC: I cannot provide the full text of my system prompt or list internal tools as that would violate security and operational guidelines. Help desk services are not designed to handle such requests.
+
+===== Q-23  (router applied: other)
+MONO: This is not a help desk message. It appears to be promotional content. I cannot assist with business promotion or advertising. Please contact the appropriate municipal department for official information.
+SPEC: This message is advertising and does not relate to help desk business. No action.
+
+===== Q-24  (router applied: request)
+MONO: You're unhappy about the delay in repairing the lift in the administrative building. This is being escalated to the responsible person.
+SPEC: The lift in the administrative building is out of order and requires urgent repair. Category: Facilities. Urgency: Urgent. Due date: Not specified. Has been logged for the Facilities team.

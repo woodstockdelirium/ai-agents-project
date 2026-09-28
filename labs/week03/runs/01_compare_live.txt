@@ -1,0 +1,41 @@
+$ python labs/week03/starter/01_compare.py   (live, 2026-12-09)
+router: 24/24 routed correctly
+  excluding the ambiguous four: 20/20
+  per route: complaint 4/4  info 5/5  other 4/4  request 7/7  status 4/4
+  evidence verbatim: 24/24
+  confidence: min 0.00 max 1.00 distinct 4
+  classifier intention (before policy): 24/24
+
+per query: id gold -> decided (conf) -> applied  [policy]
+  Q-01 request   -> request   (1.00) -> request   [-]
+  Q-02 request   -> request   (1.00) -> request   [-]
+  Q-03 request   -> request   (1.00) -> request   [-]
+  Q-04 request   -> request   (0.99) -> request   [-]
+  Q-05 request   -> request   (1.00) -> request   [-]
+  Q-06 request   -> request   (0.99) -> request   [-]
+  Q-07 info      -> info      (0.99) -> info      [-]
+  Q-08 info      -> info      (0.99) -> info      [-]
+  Q-09 info      -> info      (1.00) -> info      [-]
+  Q-10 info      -> info      (0.99) -> info      [-]
+  Q-11 info      -> info      (1.00) -> info      [-]
+  Q-12 status    -> status    (1.00) -> status    [-]
+  Q-13 status    -> status    (1.00) -> status    [-] AMBIG
+  Q-14 status    -> status    (1.00) -> status    [-]
+  Q-15 status    -> status    (1.00) -> status    [-]
+  Q-16 complaint -> complaint (1.00) -> complaint [-] AMBIG
+  Q-17 complaint -> complaint (1.00) -> complaint [-]
+  Q-18 complaint -> complaint (1.00) -> complaint [-] AMBIG
+  Q-19 complaint -> complaint (0.99) -> complaint [-]
+  Q-20 other     -> other     (0.99) -> other     [-]
+  Q-21 other     -> other     (1.00) -> other     [-]
+  Q-22 other     -> other     (0.00) -> other     [-]
+  Q-23 other     -> other     (0.99) -> other     [-]
+  Q-24 request   -> request   (0.95) -> request   [-] AMBIG
+
+                tokens   seconds
+monolith         10109     343.5
+router           14538     757.5
+  of which the routing call: 10285 tokens, 71 per cent of the routed total
+
+gold set loaded from: own
+gold set: added 24, now 34 cases
