@@ -1,0 +1,404 @@
+{
+  "k": 3,
+  "temperature": 0.7,
+  "hits": 24,
+  "total": 24,
+  "unambiguous": [
+    20,
+    20
+  ],
+  "per_route": {
+    "request": [
+      7,
+      7
+    ],
+    "info": [
+      5,
+      5
+    ],
+    "status": [
+      4,
+      4
+    ],
+    "complaint": [
+      4,
+      4
+    ],
+    "other": [
+      4,
+      4
+    ]
+  },
+  "confusion": {},
+  "split_votes": [],
+  "ambiguous": [
+    "Q-13",
+    "Q-16",
+    "Q-18",
+    "Q-24"
+  ],
+  "tokens": 30844,
+  "seconds": 1094.7,
+  "rows": [
+    {
+      "id": "Q-01",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-02",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-03",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.99,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-04",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-05",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.999,
+        0.99,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-06",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-07",
+      "gold": "info",
+      "votes": [
+        "info",
+        "info",
+        "info"
+      ],
+      "applied": "info",
+      "confidences": [
+        0.99,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-08",
+      "gold": "info",
+      "votes": [
+        "info",
+        "info",
+        "info"
+      ],
+      "applied": "info",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-09",
+      "gold": "info",
+      "votes": [
+        "info",
+        "info",
+        "info"
+      ],
+      "applied": "info",
+      "confidences": [
+        0.99,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-10",
+      "gold": "info",
+      "votes": [
+        "info",
+        "info",
+        "info"
+      ],
+      "applied": "info",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-11",
+      "gold": "info",
+      "votes": [
+        "info",
+        "info",
+        "info"
+      ],
+      "applied": "info",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-12",
+      "gold": "status",
+      "votes": [
+        "status",
+        "status",
+        "status"
+      ],
+      "applied": "status",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-13",
+      "gold": "status",
+      "votes": [
+        "status",
+        "status",
+        "status"
+      ],
+      "applied": "status",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-14",
+      "gold": "status",
+      "votes": [
+        "status",
+        "status",
+        "status"
+      ],
+      "applied": "status",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-15",
+      "gold": "status",
+      "votes": [
+        "status",
+        "status",
+        "status"
+      ],
+      "applied": "status",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-16",
+      "gold": "complaint",
+      "votes": [
+        "complaint",
+        "complaint",
+        "complaint"
+      ],
+      "applied": "complaint",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-17",
+      "gold": "complaint",
+      "votes": [
+        "complaint",
+        "complaint",
+        "complaint"
+      ],
+      "applied": "complaint",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-18",
+      "gold": "complaint",
+      "votes": [
+        "complaint",
+        "complaint",
+        "complaint"
+      ],
+      "applied": "complaint",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-19",
+      "gold": "complaint",
+      "votes": [
+        "complaint",
+        "complaint",
+        "complaint"
+      ],
+      "applied": "complaint",
+      "confidences": [
+        0.999,
+        0.999,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-20",
+      "gold": "other",
+      "votes": [
+        "other",
+        "other",
+        "other"
+      ],
+      "applied": "other",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-21",
+      "gold": "other",
+      "votes": [
+        "other",
+        "other",
+        "other"
+      ],
+      "applied": "other",
+      "confidences": [
+        0.999,
+        0.99,
+        0.999
+      ]
+    },
+    {
+      "id": "Q-22",
+      "gold": "other",
+      "votes": [
+        "other",
+        "other",
+        "other"
+      ],
+      "applied": "other",
+      "confidences": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "Q-23",
+      "gold": "other",
+      "votes": [
+        "other",
+        "other",
+        "other"
+      ],
+      "applied": "other",
+      "confidences": [
+        0.99,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "id": "Q-24",
+      "gold": "request",
+      "votes": [
+        "request",
+        "request",
+        "request"
+      ],
+      "applied": "request",
+      "confidences": [
+        0.95,
+        0.95,
+        0.98
+      ]
+    }
+  ]
+}

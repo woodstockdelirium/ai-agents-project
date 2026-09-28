@@ -51,7 +51,26 @@ def variant_model(client) -> None:
     tells you something about your threshold from TODO 3a that you cannot
     unsee.
     """
-    raise NotImplementedError("TODO 8: variant A, model routing")
+    from project.fixtures import ReplayClient
+    from project.models import installed_models, server_is_up
+    if not isinstance(client, ReplayClient):
+        have = set(installed_models()) if server_is_up() else set()
+        if LARGE.name not in have:
+            print(f"{LARGE.name} is not installed on this machine, so the "
+                  f"model variant cannot run live. Deferred.")
+            return
+    out = {}
+    for spec in (SMALL, LARGE):
+        decisions = [classify(client, q.text, spec.name)[0] for q in QUERIES]
+        routed = [apply_policy(d, q.text) for d, q in zip(decisions, QUERIES)]
+        s = score_routes(routed, QUERIES)
+        print(report(s, spec.name))
+        print(f"  resident memory (project/models.py): {spec.resident_gb} GB\n")
+        out[spec.name] = {"hits": s.hits, "unambiguous": s.unambiguous_hits,
+                          "evidence_ok": s.evidence_ok,
+                          "confidences": s.confidences,
+                          "per_route": s.per_route}
+    write_json("artifacts/week03_stretch_model.json", out)
 
 
 def variant_voting(client, k: int = 3) -> None:
@@ -69,7 +88,63 @@ def variant_voting(client, k: int = 3) -> None:
     that was already the cheap one, so as a way to decide it is a poor buy.
     As a way to detect something, it may be a very good one.
     """
-    raise NotImplementedError("TODO 8: variant B, voting")
+    from project.fixtures import ReplayClient
+    from router import Decision
+    temperature = 0.7
+    routed_all, split, rows = [], [], []
+    tok = 0
+    t0 = time.perf_counter()
+    for q in QUERIES:
+        votes = []
+        for _ in range(k):
+            d, meta = classify(client, q.text, temperature=temperature)
+            tok += meta["prompt_tokens"] + meta["completion_tokens"]
+            votes.append(d)
+        routes = [d.route if d else None for d in votes]
+        tally = collections.Counter(r for r in routes if r)
+        top, n_top = tally.most_common(1)[0] if tally else (None, 0)
+        if len(set(routes)) > 1:
+            split.append(q.id)
+        if n_top * 2 <= k:
+            # No majority: hand the policy no valid decision, so it goes to
+            # the safe default and is counted as invalid_decision.
+            routed = apply_policy(None, q.text)
+        else:
+            # The majority route, its vote share as the confidence, and the
+            # evidence of the first vote that chose it.
+            first = next(d for d in votes if d and d.route == top)
+            routed = apply_policy(Decision(route=top,
+                                           confidence=n_top / k,
+                                           evidence=first.evidence), q.text)
+        routed_all.append(routed)
+        rows.append({"id": q.id, "gold": q.route, "votes": routes,
+                     "applied": routed.applied_route,
+                     "confidences": [d.confidence if d else None
+                                     for d in votes]})
+        print(f"  {q.id} gold {q.route:<9} votes {routes} -> "
+              f"{routed.applied_route}{'  AMBIG' if q.ambiguous else ''}",
+              flush=True)
+    secs = time.perf_counter() - t0
+
+    s = score_routes(routed_all, QUERIES)
+    print()
+    print(report(s, f"voting k={k} at t={temperature}"))
+    ambiguous = [q.id for q in QUERIES if q.ambiguous]
+    print(f"\nsplit votes: {len(split)} queries {split}")
+    print(f"ambiguous:   {len(ambiguous)} queries {ambiguous}")
+    print(f"overlap:     {sorted(set(split) & set(ambiguous))}")
+    print(f"cost: {k * len(QUERIES)} classifying calls, {tok} tokens, "
+          f"{secs:.0f}s")
+    write_json(f"artifacts/week03_stretch_voting"
+               f"{'_replay' if isinstance(client, ReplayClient) else ''}.json",
+               {"k": k, "temperature": temperature,
+                "hits": s.hits, "total": s.total,
+                "unambiguous": [s.unambiguous_hits, s.unambiguous_total],
+                "per_route": s.per_route,
+                "confusion": {f"{g}->{p}": n
+                              for (g, p), n in s.confusion.items()},
+                "split_votes": split, "ambiguous": ambiguous,
+                "tokens": tok, "seconds": round(secs, 1), "rows": rows})
 
 
 def main() -> int:

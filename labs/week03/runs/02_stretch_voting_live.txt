@@ -1,0 +1,36 @@
+$ python labs/week03/starter/02_stretch.py --variant voting   (live, 2026-12-09)
+  Q-01 gold request   votes ['request', 'request', 'request'] -> request
+  Q-02 gold request   votes ['request', 'request', 'request'] -> request
+  Q-03 gold request   votes ['request', 'request', 'request'] -> request
+  Q-04 gold request   votes ['request', 'request', 'request'] -> request
+  Q-05 gold request   votes ['request', 'request', 'request'] -> request
+  Q-06 gold request   votes ['request', 'request', 'request'] -> request
+  Q-07 gold info      votes ['info', 'info', 'info'] -> info
+  Q-08 gold info      votes ['info', 'info', 'info'] -> info
+  Q-09 gold info      votes ['info', 'info', 'info'] -> info
+  Q-10 gold info      votes ['info', 'info', 'info'] -> info
+  Q-11 gold info      votes ['info', 'info', 'info'] -> info
+  Q-12 gold status    votes ['status', 'status', 'status'] -> status
+  Q-13 gold status    votes ['status', 'status', 'status'] -> status  AMBIG
+  Q-14 gold status    votes ['status', 'status', 'status'] -> status
+  Q-15 gold status    votes ['status', 'status', 'status'] -> status
+  Q-16 gold complaint votes ['complaint', 'complaint', 'complaint'] -> complaint  AMBIG
+  Q-17 gold complaint votes ['complaint', 'complaint', 'complaint'] -> complaint
+  Q-18 gold complaint votes ['complaint', 'complaint', 'complaint'] -> complaint  AMBIG
+  Q-19 gold complaint votes ['complaint', 'complaint', 'complaint'] -> complaint
+  Q-20 gold other     votes ['other', 'other', 'other'] -> other
+  Q-21 gold other     votes ['other', 'other', 'other'] -> other
+  Q-22 gold other     votes ['other', 'other', 'other'] -> other
+  Q-23 gold other     votes ['other', 'other', 'other'] -> other
+  Q-24 gold request   votes ['request', 'request', 'request'] -> request  AMBIG
+
+voting k=3 at t=0.7: 24/24 routed correctly
+  excluding the ambiguous four: 20/20
+  per route: complaint 4/4  info 5/5  other 4/4  request 7/7  status 4/4
+  evidence verbatim: 24/24
+  confidence: min 1.00 max 1.00 distinct 1
+
+split votes: 0 queries []
+ambiguous:   4 queries ['Q-13', 'Q-16', 'Q-18', 'Q-24']
+overlap:     []
+cost: 72 classifying calls, 30844 tokens, 1095s
