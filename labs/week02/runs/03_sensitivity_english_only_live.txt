@@ -1,0 +1,17 @@
+$ python labs/week02/starter/03_sensitivity.py --variant english_only   (live, 2026-12-09)
+baseline: category  9/10  urgency 10/10  due_date  8/10  quote 10/10   invalid 0
+  8707 tokens, 293.4s over 10 documents
+
+english_only: category  8/10  urgency 10/10  due_date  8/10  quote  9/10   invalid 0
+  8511 tokens, 326.3s over 10 documents
+
+field          baseline english_only    move
+--------------------------------------------
+category           9/10         8/10      -1
+urgency           10/10        10/10      +0
+due_date           8/10         8/10      +0
+quote             10/10         9/10      -1
+invalid               0            0
+  en: 5 documents   baseline field errors 1   english_only field errors 1
+  fr: 3 documents   baseline field errors 2   english_only field errors 4
+  de: 2 documents   baseline field errors 0   english_only field errors 0
