@@ -1,0 +1,20 @@
+$ python labs/week01/starter/01_first_call.py
+
+model              qwen3:4b-instruct
+a. answer          'To register a change of address, visit your local government website or contact your municipal office to obtain the necessary forms. Submit the completed form with your new address and any required documentation, such as a government-issued ID or proof of residence.'
+b. finish reason   stop   (deliberate ending)
+c. tokens          prompt 24  completion 49
+d. elapsed         69.47 s (non-streamed: the user waits for all of it)
+
+0.04 EUR per thousand calls on the small tier (24 in, 49 out per call), price list of 2026-08-10. Estimate, not a measurement.
+
+# This was the first call after the server started, so the 69.47 s includes
+# loading the model from disk (cold start). See 03_cost.txt for cold vs warm.
+
+$ ollama ps  (via project.models.loaded_models)
+qwen3:4b-instruct  Q4_K_M  size 3.88 GB  size_vram 0 GB (100% CPU)  context_length 8192
+check_context_budget(): no problems
+
+$ python -m project.verify
+[  ok  ] traces.jsonl                 1 records
+All artifacts match the contract.
