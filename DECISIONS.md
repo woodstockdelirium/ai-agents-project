@@ -15,10 +15,10 @@ is in `labs/week01/runs/`, and machine-readable results are in `artifacts/`.
 
 ### 1. Machine and model set
 
-I am running the required model set, partially: `qwen3:4b-instruct` and
-`nomic-embed-text` are installed, and `qwen2.5:7b` is not yet. That is why
-`00_preflight.py` still reports one FAIL line, for a model week 1 does not use.
-The context window check passes, at 8192.
+I am running the required model set for week 1 (`qwen3:4b-instruct`,
+`nomic-embed-text`). The spine also lists `qwen2.5:7b` as required from
+week 4, and `00_preflight.py` checks for it, so preflight shows one FAIL
+line until I pull it. The context window check passes, at 8192.
 
 This is a real constraint and not just a missing download. The machine has
 7.4 GB usable RAM and no usable GPU. SMALL alone is 3.9 GB resident, and
