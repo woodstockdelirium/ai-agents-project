@@ -1,0 +1,42 @@
+{
+  "rows": [
+    {
+      "case": "short",
+      "model": "qwen3:4b-instruct",
+      "seconds": 28.948,
+      "prompt_tokens": 20,
+      "completion_tokens": 3
+    },
+    {
+      "case": "long",
+      "model": "qwen3:4b-instruct",
+      "seconds": 104.728,
+      "prompt_tokens": 38,
+      "completion_tokens": 200
+    }
+  ],
+  "cold_start": {
+    "cold_s": 37.676,
+    "warm_s": 1.163,
+    "ratio": 32.4,
+    "resident_gb": 3.88,
+    "resident_vram_gb": 0.0,
+    "context_length": 8192
+  },
+  "golden_set_estimate": {
+    "cases": 200,
+    "nights": 98,
+    "tiers": {
+      "small": {
+        "one_run_eur": 0.0335,
+        "semester_eur": 3.28
+      },
+      "large": {
+        "one_run_eur": 2.4912,
+        "semester_eur": 244.14
+      }
+    },
+    "label": "estimate"
+  },
+  "price_list_date": "2026-08-10"
+}

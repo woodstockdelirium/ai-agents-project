@@ -1,0 +1,22 @@
+$ python labs/week01/starter/03_cost.py   (live, 2026-12-09)
+short   28.95s  in   20 out    3
+long   104.73s  in   38 out  200
+
+The long answer took 4 times as long as the short one.
+Compare that with the ratio of their output tokens.
+
+cold start  37.68s  warm   1.16s  ratio 32x
+resident   3.88 GB (0.00 GB on the GPU), context 8192
+
+Golden set: 200 cases x 98 nights, each case at the token cost of `long` (38 in, 200 out). ESTIMATE, price list 2026-08-10.
+  small  one run   0.0335 EUR   semester     3.28 EUR   (estimate)
+  large  one run   2.4912 EUR   semester   244.14 EUR   (estimate)
+Run locally, so the monetary cost was zero. The costs that are real here are latency, resident memory, and the model size a student has to be able to run. The euro figures in this report are estimates against the 2026-08-10 price list.
+
+# Note (added after the run): the `short` call above was itself a cold
+# start, because the model had been unloaded after the 5 minute keep-alive
+# since block 3. So "4 times" compares a cold call with a warm one. Against
+# the warm short call measured right after (1.16 s), the long answer took
+# about 90x as long for 67x the output tokens: on this CPU-only machine
+# latency follows output length (about 1.9 tokens/s generation).
+# The long case also used all 200 max_tokens, so it was truncated.
