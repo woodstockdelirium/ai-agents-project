@@ -143,3 +143,186 @@ run already showed.
   `open_reasoning` cells produce about 200 tokens at about 1.9 tokens/s, so
   the sweep would take over an hour on this CPU. I will run it overnight
   before week 2 and replace the 4-cell table above with the 8-cell one.
+
+## Week 2
+
+**Run conditions.** model: `qwen3:4b-instruct` | temperature: 0.0 |
+prompt version: `week02-zero-shot-v2` (few-shot = v2 plus a 4-example
+block) | served locally, CPU only, same machine as week 1 | date: 2026-12-09 |
+scored on: my own machine (live). The scorer was first checked on the
+recording, where it finds the documented 36/40. Raw output is in
+`labs/week02/runs/`, and per-run JSON in `artifacts/week02_*.json`.
+
+### 1. The output contract
+
+- due_date, when the message states no date: JSON `null`. The field is
+  `Optional[str]` and *required* (no default), so the model must always write
+  the key, and "no date" has exactly one spelling. `""`, `"null"` and
+  `"none"` are contract violations.
+- due_date, when the message states only a relative expression ("tomorrow",
+  "lundi", "before the end of the month"): `null`. The model must never
+  compute a date. A stated calendar date in any format or language becomes
+  `YYYY-MM-DD`, and DD/MM/YYYY is read as European. The schema carries an ISO
+  pattern, which Pydantic enforces after the call.
+- quote, and what "verbatim" means in my scorer: `quote in document_text`,
+  case-sensitive, with no normalisation of whitespace, accents or
+  punctuation, and the quote must be non-empty. The empty string is a
+  substring of every text, so without that check an empty quote would score
+  as perfectly verbatim. The schema bounds it to 1–200 characters.
+- a record that failed validation counts as wrong on all four fields and
+  increments `invalid`. It is never skipped.
+
+That last rule matters because a scorer that skips unparseable records
+reports a number that improves as the model gets worse. Here it decided the
+result: 2 of 10 zero-shot records were invalid.
+
+### 2. Zero-shot, per field
+
+| field | correct | of |
+|---|---|---|
+| category | 7 | 10 |
+| urgency | 8 | 10 |
+| due_date | 6 | 10 |
+| quote | 8 | 10 |
+| invalid records | 2 | 10 |
+
+Per call: 476 input and 57 output tokens, about 27 s on this CPU. That is
+0.14 EUR per thousand calls on the small tier (estimate, price list
+2026-08-10).
+
+What failed:
+- **REQ-04 and REQ-05 were invalid.** Each had `"due_date": "null"`, the
+  word null as a string. Their other three fields were correct. Ollama's
+  grammar enforced `max_length` (REQ-02's quote was cut at exactly 200
+  characters) but not my ISO `pattern`, so only the Pydantic check after
+  the call caught it.
+- **REQ-01 and REQ-10 invented dates** from "tomorrow" and "before the end of
+  the month".
+- **REQ-08:** a file server that is down was labelled `access` instead of
+  `hardware`. The model followed the consequence (nobody can open files)
+  rather than the cause.
+
+**A prompt leak I found and fixed.** Prompt v1 illustrated the European date
+format with "15/09/2026 is 2026-09-15", which is REQ-02's own due date, so an
+evaluation item was in the prompt. REQ-01's "invented" date was exactly
+2026-09-15. In v2 the illustration became 03/02/2026, and REQ-01 then
+"invented" 2026-02-03. The model does not invent these dates: it copies the
+illustration. The reference prompt in the recording has the same leak, and
+its invented dates on REQ-01 and REQ-05 are also 2026-09-15. Both v1 and v2
+counts are kept (`labs/week02/runs/`). The v2 counts above are the baseline.
+
+**Repeatability at temperature 0.** The same v2 prompt, sent twice, gave
+REQ-01 two different quotes (one sentence, then the rest of the message).
+Week 1's "one answer at t=0" held for short answers. It does not hold
+exactly for this longer structured output, with no seed set.
+
+My prediction, written before block 3 (`labs/week02/runs/prediction.txt`):
+examples will help most on due_date, because a worked example with a
+relative expression and `null` demonstrates the convention that the words
+did not enforce.
+
+### 3. Few-shot
+
+Examples chosen from `EXAMPLE_POOL` only. Code asserts that each example is
+absent from the evaluation set and that each quote is verbatim:
+
+| example | why it is in the block | field it should move |
+|---|---|---|
+| EX-03 (de) laptop charger, "bis zum 20/09/2026" | German; DD/MM/YYYY → ISO; a broken device is hardware | due_date, category |
+| EX-02 (fr) lift stuck with a person inside | French; the building is facilities; urgent; JSON `null` date | category, urgency, due_date |
+| EX-01 (en) badge reader, "not blocking me" | access/hardware boundary; standard rather than urgent | category, urgency |
+| EX-04 (en) "for information only … next week" | info; "next week" is relative, so `null` | urgency, due_date |
+
+| field | zero-shot | few-shot | move |
+|---|---|---|---|
+| category | 7 | 9 | +2 |
+| urgency | 8 | 10 | +2 |
+| due_date | 6 | 8 | +2 |
+| quote | 8 | 10 | +2 |
+| invalid | 2 | 0 | −2 |
+
+Reading the failure lines rather than the counts: the +2 on category,
+urgency and quote is entirely REQ-04 and REQ-05 becoming valid. The examples
+show `null` as a JSON null, and the model stopped writing `"null"`. Only one
+genuine content error was fixed: REQ-01's invented date. REQ-08 is still
+`access`.
+
+My prediction was right that due_date would move, and wrong about why most
+fields moved. The largest effect was on validity, which I had not predicted.
+
+### 4. What got worse
+
+No field got worse in count, which I checked per record and not only per
+field. But one error **changed shape rather than disappearing**: REQ-05's
+due_date went from a format error (`"null"`, rejected by validation) to a
+content error (`2026-01-31`, a plausible date that passes validation).
+REQ-10 changed from `2026-06-30` to `2026-12-31`. The model keeps turning
+"before the end of the month" into a month-end date, and the month it picks
+is arbitrary. So the few-shot score hides an error moving from a kind that
+validation catches to a kind that only the gold set catches, which is the
+more dangerous direction.
+
+### 5. What the examples cost
+
+- extra input tokens per call: 336 (476 → 812, +71 %)
+- per thousand calls: 336,000 input tokens
+- estimated euros per thousand calls on the small tier: 0.07 EUR for the
+  block alone, against the price list dated 2026-08-10. Estimate, not a
+  measurement.
+- locally the real cost is time: about 31.6 s per call with the examples,
+  against 28 s without.
+
+### 6. Ship it or not
+
+I would ship few-shot over zero-shot, but not for the reason the table
+suggests. The evidence is 2 invalid records becoming valid and 1 invented
+date fixed, on 10 records, which is far too few to be confident. The
+remaining failures (2 invented month-end dates and REQ-08) are untouched.
+What would change my mind: if a schema-side fix, such as enforcing
+`null`/pattern in the grammar or one retry on a validation error, removes
+the invalid records with no token cost, then most of what the 336 tokens
+buy is gone. I would then keep a single example, EX-04 (the relative
+expression → `null`), which is aimed at the one failure that is still
+there, and measure that alone.
+
+### Sensitivity variant
+
+Variant: `english_only`, chosen myself since nobody assigned one. What I
+changed: the French (EX-02) and German (EX-03) examples became English ones
+(EX-06, and an English rendering of EX-03 written for this variant, because
+the pool has only three English messages). Same count and same jobs.
+
+| field | baseline (few-shot) | english_only | move |
+|---|---|---|---|
+| category | 9 | 8 | −1 (REQ-02, fr: printer → facilities) |
+| urgency | 10 | 10 | 0 |
+| due_date | 8 | 8 | 0 (REQ-05 still invented, now 2026-06-30) |
+| quote | 10 | 9 | −1 (REQ-05, fr: "Ce" became "ce") |
+
+Field errors per language: en 1 → 1, fr 2 → 4, de 0 → 0. Both moves are on
+French documents, which is the direction one would expect when the example
+block stops showing French. But with 5/3/2 documents per language, two
+moved fields on one language is a pointer, not evidence. Attributing it
+would need at least a few dozen documents per language and repeated runs.
+The baseline here reproduced the block 3 few-shot run exactly, record for
+record, so these moves are not run-to-run noise.
+
+### The gold set
+
+Ten cases written to `artifacts/goldset.json`. Each is tagged `lang:*`,
+`task:extraction` and `due_date:present|null`, and each has an
+`expected_behavior` sentence naming the evidence in the message.
+
+One thing my scorer cannot currently detect: whether the quote actually
+supports the urgency decision. It only checks that the quote is verbatim.
+REQ-06's quote ("our supplier reference … changes from LU-COM-4417 to
+LU-COM-4419") is verbatim and scores correct, but the span that justifies
+`info` is "No action needed from your side".
+
+### Deferred
+
+- The other three sensitivity variants (`role`, `reordered`,
+  `no_delimiter`) are built and selectable, but not run: about 10 minutes
+  each on this CPU.
+- The schema-side fix for `"null"` as a string (grammar or one retry) is not
+  tried. It is the experiment that would decide section 6.
