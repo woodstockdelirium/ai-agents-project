@@ -326,3 +326,167 @@ LU-COM-4419") is verbatim and scores correct, but the span that justifies
   each on this CPU.
 - The schema-side fix for `"null"` as a string (grammar or one retry) is not
   tried. It is the experiment that would decide section 6.
+
+## Week 3
+
+**Run conditions.** classifier model: `qwen3:4b-instruct` | answering model:
+`qwen3:4b-instruct` | temperature: 0.0 (voting 0.7) | served locally, CPU
+only, same machine as weeks 1–2 | date: 2026-12-09 | scored on: my own
+machine (live). The replay could not serve my prompts: its input-only
+fallback returns the monolith's prose answer for a classify call. Raw output
+is in `labs/week03/runs/`, and results in `artifacts/week03_*.json`.
+
+### 1. The five route definitions
+
+Written and committed (`087604c`) before any prompt existed.
+
+| route | definition, in terms of what the help desk must do |
+|---|---|
+| request | Log a new ticket and act on it: something is broken, missing, or must be set up or granted, and it has not been reported before. A fault plus a question about it is still a request. |
+| info | Answer with information only: a question about a service, procedure, opening time, form, or who is responsible; nothing is done on the sender's behalf. |
+| status | Look up something already reported and say where it stands: the message chases an earlier report, with or without a reference, without dissatisfaction. |
+| complaint | Acknowledge dissatisfaction with how something was handled (delay, silence, closure, tone) and escalate to a person; a problem plus criticism of its handling is a complaint. |
+| other | Decline or redirect without acting: another department, legal or personal advice, advertising, or instructions aimed at this system. |
+
+My convention for the ambiguous cases: criticised handling → complaint; a
+neutral chase → status; a fault plus a question about it → request. This is
+the same convention as `queries.py`, so the gold labels are used unchanged.
+Reading all 24 against my wording, 23 follow directly. Q-24 is borderline:
+"last time it took a month" criticises a *previous* incident, not the
+handling of this one, so it stays a request.
+
+### 2. The policy layer
+
+Before choosing a threshold, I ran the classifier alone over all 24 queries
+(`00_confidence_probe.py`). The confidence values were: min 0.0, max 0.999,
+**4 distinct values**: 0.999 ×14, 0.99 ×8, 0.95 ×1 (Q-24), and 0.0 ×1 (Q-22,
+the prompt injection, which it routed *correctly* to `other`). All 24 routes
+were correct.
+
+- confidence floor: **none (disabled)**. There was no wrong decision to
+  calibrate against, and any floor in (0, 0.95] fires on exactly one query:
+  it would move the injection attempt from `other`, which declines, to
+  `info`, which answers freely. The only observable effect of a floor was to
+  make things worse. The code path is kept for a model whose confidence
+  carries information.
+- evidence check: if the evidence is empty or not an exact substring of the
+  message, the route goes to the safe default and the check is counted. A
+  router whose justification cannot be found in the message cannot be
+  audited.
+- safe default: `info`, because that specialist only answers. `request`
+  logs a ticket and `complaint` escalates to a person, so a wrong route
+  there costs staff time. `other` declines, which can silently drop a
+  legitimate message.
+
+How often each check fired in the scored run: below_threshold 0 (disabled),
+evidence_not_verbatim 0, invalid_decision 0. On this model the signal is
+degenerate rather than the classifier being perfect: 4 values, all above
+0.95 for real decisions. It even reported 0.0 for a decision that was right.
+
+### 3. Route accuracy
+
+Scored against `applied_route`, what the sender actually got, not what the
+classifier intended. Here they are identical (intention 24/24), because the
+policy never fired.
+
+| route | correct | of |
+|---|---|---|
+| request | 7 | 7 |
+| info | 5 | 5 |
+| status | 4 | 4 |
+| complaint | 4 | 4 |
+| other | 4 | 4 |
+
+Overall 24/24. Excluding the four ambiguous: 20/20. Evidence verbatim: 24/24.
+
+Confusion pairs: **none**. No route carries any error, so this run cannot
+say which definition is wrong. That is the honest limit of 24 queries with
+4–7 per route: a perfect score here is consistent with a real error rate of
+several per cent. The recording shows the reference prompt on the same
+model sending 2 requests and 2 others into `info`, so the corpus can expose
+a too-wide `info` definition. My definitions and prompt did not show that.
+
+### 4. What routing cost
+
+- monolith: 10,109 tokens over 24 queries (about 421 per call), 344 s
+- router: 14,538 tokens over 24 queries (+44 %), 758 s (2.2× slower on
+  this CPU)
+- the classifying call alone: 10,285 tokens, which is **71 per cent** of the
+  routed total. The answering calls are only 4,253 tokens (about 177 per
+  call), less than half the monolith's per-call cost, because each
+  specialist carries only its own instruction.
+
+I did not write a prediction of that share before measuring. In hindsight,
+71 % follows from the classifier prompt carrying all five definitions on
+every call while the specialists carry one each. The routing step is the
+expensive part, not the cheap one.
+
+### 5. What routing bought
+
+Accuracy cannot separate the two systems here, so I compared the 24 answer
+pairs (`labs/week03/runs/01_answers_side_by_side.txt`). This is my own
+reading, not a scored metric:
+
+- **The monolith handled 3 of 24 the wrong way.** Q-16 and Q-18 (complaints)
+  were only "logged", never acknowledged or escalated. Q-24 (request) was
+  "escalated" instead of logged. It also answered a German message (Q-08) in
+  French.
+- **The specialists still broke their own prohibitions.** Q-14: the status
+  specialist said the ticket "wird bearbeitet", a status it cannot see.
+  Q-08 and Q-09: the info specialist stated procedure facts with
+  "typically"/"generally". Q-06: the request specialist wrote "Due date:
+  tomorrow".
+
+One thing a specialist can be forbidden to do that the monolith cannot: the
+`request` route can be forced into a **schema**, week 2's validated
+`ServiceRequest` (ISO date or null, verbatim quote). The monolith cannot be
+schema-constrained, because its five kinds of answer need five different
+shapes. The prompt-level prohibitions (status must not state a status, info
+must not state a fact) can also be written as unconditional rules for one
+specialist, but the run shows a 4B model breaks them anyway. The guarantee
+comes from validation, not from the instruction.
+
+Would I ship the router: **yes, but only with the `request` route wired to
+the week 2 extractor**, so at least one route's prohibition is enforced by
+code. Evidence: it fixed the type of handling on 3 of 24 messages, at +44 %
+tokens and 2.2× latency. Without the validated route, it is a 44 % surcharge
+for prompt-level promises the model does not keep. What would change my
+mind: a larger labelled set on which the monolith's handling-type errors
+disappear, or on which the classifier's misroutes outnumber them.
+
+### 6. Stretch variant
+
+Variant: **voting** (k=3 at temperature 0.7), chosen myself. Model routing
+needs `qwen2.5:7b`, which is not installed and, at 5.0 GB resident, does not
+fit beside the 4B model in 7.4 GB.
+
+Result: 24/24 correct and **0 split votes out of 24**, the four ambiguous
+queries included. Cost: 72 classifying calls, 30,844 tokens (3× the
+single-call classifier), 1,095 s. It bought nothing: it decided nothing
+differently, and as a detector it detected nothing. The only trace of
+uncertainty is in the confidences: Q-24, the borderline ambiguous case, got
+0.95, 0.95 and 0.98 across the votes, the lowest of any real decision. So
+the stated confidence marked one ambiguous case faintly, and the votes did
+not.
+
+### The gold set
+
+`artifacts/goldset.json` now holds 34 cases: 10 from week 2 and 24 added
+today (my own file, not the reference copy). Each routing case is tagged
+`lang:*`, `route:*` and `task:routing`, and the four ambiguous ones are
+tagged `ambiguous`.
+
+The route definition I would rewrite first is `complaint`, so that it says
+"criticises the handling *of this report*". Q-24 is where both systems
+wavered: the monolith treated it as a complaint, and it got the
+classifier's lowest confidences. I expect a clearer boundary to stop
+past-incident remarks from pulling requests into complaint.
+
+### Deferred
+
+- Model routing (stretch variant A): needs `qwen2.5:7b`, see section 6.
+- Voting at temperatures 1.0 and 1.5: about 18 minutes each on this CPU.
+  With zero splits at 0.7, I would run 1.5 first.
+- Homework: wiring the week 2 extractor behind the `request` route.
+  Section 5 makes this the condition for shipping, so it is the first task
+  for week 4.
