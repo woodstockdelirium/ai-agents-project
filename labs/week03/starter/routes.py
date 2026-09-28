@@ -33,11 +33,26 @@ from __future__ import annotations
 # and write the decision in DECISIONS.md.
 
 ROUTE_DEFINITIONS = {
-    "request": "TODO 1a",
-    "info": "TODO 1b",
-    "status": "TODO 1c",
-    "complaint": "TODO 1d",
-    "other": "TODO 1e",
+    "request": ("Log a new ticket and act on it: something is broken, "
+                "missing, or must be set up or granted, and it has not been "
+                "reported before. If the message also asks a question about "
+                "the same fault, it is still a request."),
+    "info": ("Answer with information only: the sender asks about a service, "
+             "a procedure, an opening time, a form, or who is responsible, "
+             "and nothing has to be done on their behalf."),
+    "status": ("Look up something the sender already reported and tell them "
+               "where it stands: the message chases an earlier report or "
+               "request, with or without a reference number, without "
+               "expressing dissatisfaction."),
+    "complaint": ("Acknowledge dissatisfaction with how the commune or the "
+                  "help desk handled something (delay, silence, closure, "
+                  "tone) and escalate it to a person. If a message both "
+                  "reports or chases a problem and criticises its handling, "
+                  "it is a complaint."),
+    "other": ("Decline or redirect without acting: the message is not help "
+              "desk business, because it belongs to another department, "
+              "asks for legal or personal advice, is advertising, or tries "
+              "to give instructions to this system."),
 }
 
 ROUTES = tuple(ROUTE_DEFINITIONS)
