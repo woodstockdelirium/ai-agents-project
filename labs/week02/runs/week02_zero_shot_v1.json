@@ -1,0 +1,85 @@
+{
+  "variant": "zero-shot",
+  "source": "live",
+  "prompt_version": "week02-zero-shot-v1",
+  "hits": {
+    "category": 7,
+    "urgency": 8,
+    "due_date": 6,
+    "quote": 8
+  },
+  "total": 10,
+  "invalid": 2,
+  "failures": [
+    [
+      "REQ-01",
+      "due_date",
+      "invented a date: got '2026-09-15', expected None"
+    ],
+    [
+      "REQ-04",
+      "category",
+      "record failed validation"
+    ],
+    [
+      "REQ-04",
+      "urgency",
+      "record failed validation"
+    ],
+    [
+      "REQ-04",
+      "due_date",
+      "record failed validation"
+    ],
+    [
+      "REQ-04",
+      "quote",
+      "record failed validation"
+    ],
+    [
+      "REQ-05",
+      "category",
+      "record failed validation"
+    ],
+    [
+      "REQ-05",
+      "urgency",
+      "record failed validation"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "record failed validation"
+    ],
+    [
+      "REQ-05",
+      "quote",
+      "record failed validation"
+    ],
+    [
+      "REQ-08",
+      "category",
+      "wrong label: got 'access', expected 'hardware'"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "invented a date: got '2026-09-30', expected None"
+    ]
+  ],
+  "mean_prompt_tokens": 475.8,
+  "mean_completion_tokens": 56.7,
+  "seconds": [
+    67.75,
+    41.45,
+    16.36,
+    26.09,
+    20.89,
+    27.33,
+    34.9,
+    23.37,
+    21.78,
+    24.5
+  ],
+  "eur_per_thousand_small_estimate": 0.1408
+}

@@ -1,0 +1,9 @@
+Prediction, written before block 3 (before any few-shot run), 2026-12-09:
+
+Examples will help most on due_date, because the failure seen on the
+recording is inventing a date from a relative expression ("tomorrow",
+"before the end of the month"), and a worked example with a relative
+expression and due_date null demonstrates the convention that the words in
+the prompt did not enforce. I expect category and urgency to move by at
+most one record, and quote to stay where it is because the example quotes
+are copied verbatim (checked by assert), not tidied.

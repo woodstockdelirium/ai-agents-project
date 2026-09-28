@@ -1,0 +1,18 @@
+$ python labs/week02/starter/01_zero_shot.py   (live, 2026-12-09)
+zero-shot: category  7/10  urgency  8/10  due_date  6/10  quote  8/10   invalid 2
+  5325 tokens, 304.4s over 10 documents
+
+failures worth reading:
+  REQ-01  due_date  invented a date: got '2026-09-15', expected None
+  REQ-04  category  record failed validation
+  REQ-04  urgency   record failed validation
+  REQ-04  due_date  record failed validation
+  REQ-04  quote     record failed validation
+  REQ-05  category  record failed validation
+  REQ-05  urgency   record failed validation
+  REQ-05  due_date  record failed validation
+  REQ-05  quote     record failed validation
+  REQ-08  category  wrong label: got 'access', expected 'hardware'
+
+per call: 476 input, 57 output tokens. 0.14 EUR per thousand calls on the small tier (476 in, 57 out per call), price list of 2026-08-10. Estimate, not a measurement.
+wrote D:\uni_lu_tasks\gen-ai-new\project_spine\artifacts\goldset.json (10 cases)

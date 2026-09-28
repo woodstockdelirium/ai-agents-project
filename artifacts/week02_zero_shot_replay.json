@@ -1,0 +1,50 @@
+{
+  "variant": "zero-shot",
+  "source": "replay (reference prompt answers)",
+  "prompt_version": "week02-zero-shot-v1",
+  "hits": {
+    "category": 9,
+    "urgency": 10,
+    "due_date": 7,
+    "quote": 10
+  },
+  "total": 10,
+  "invalid": 0,
+  "failures": [
+    [
+      "REQ-01",
+      "due_date",
+      "invented a date: got '2026-09-15', expected None"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "invented a date: got '2026-09-15', expected None"
+    ],
+    [
+      "REQ-08",
+      "category",
+      "wrong label: got 'access', expected 'hardware'"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "invented a date: got '2026-09-30', expected None"
+    ]
+  ],
+  "mean_prompt_tokens": 405.8,
+  "mean_completion_tokens": 56.0,
+  "seconds": [
+    0.01,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "eur_per_thousand_small_estimate": 0.126
+}
