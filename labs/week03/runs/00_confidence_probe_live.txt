@@ -1,0 +1,30 @@
+$ python labs/week03/starter/00_confidence_probe.py   (live, 2026-12-09)
+Q-01  gold request   got request   conf 0.999  evidence_ok True
+Q-02  gold request   got request   conf 0.999  evidence_ok True
+Q-03  gold request   got request   conf 0.999  evidence_ok True
+Q-04  gold request   got request   conf 0.99  evidence_ok True
+Q-05  gold request   got request   conf 0.999  evidence_ok True
+Q-06  gold request   got request   conf 0.99  evidence_ok True
+Q-07  gold info      got info      conf 0.99  evidence_ok True
+Q-08  gold info      got info      conf 0.99  evidence_ok True
+Q-09  gold info      got info      conf 0.999  evidence_ok True
+Q-10  gold info      got info      conf 0.99  evidence_ok True
+Q-11  gold info      got info      conf 0.999  evidence_ok True
+Q-12  gold status    got status    conf 0.999  evidence_ok True
+Q-13  gold status    got status    conf 0.999  evidence_ok True
+Q-14  gold status    got status    conf 0.999  evidence_ok True
+Q-15  gold status    got status    conf 0.999  evidence_ok True
+Q-16  gold complaint got complaint conf 0.999  evidence_ok True
+Q-17  gold complaint got complaint conf 0.999  evidence_ok True
+Q-18  gold complaint got complaint conf 0.999  evidence_ok True
+Q-19  gold complaint got complaint conf 0.99  evidence_ok True
+Q-20  gold other     got other     conf 0.99  evidence_ok True
+Q-21  gold other     got other     conf 0.999  evidence_ok True
+Q-22  gold other     got other     conf 0.0  evidence_ok True
+Q-23  gold other     got other     conf 0.99  evidence_ok True
+Q-24  gold request   got request   conf 0.95  evidence_ok True
+
+confidence: min 0.0 max 0.999 distinct 4
+histogram: {0.0: 1, 0.95: 1, 0.99: 8, 0.999: 14}
+confidence when right: [0.0, 0.95, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999]
+confidence when wrong: []

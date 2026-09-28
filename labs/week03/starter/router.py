@@ -55,7 +55,32 @@ def classify(client, text: str, model: str = SMALL.name,
     what makes it cheap enough to be worth adding, and it is what makes its
     output inspectable.
     """
-    raise NotImplementedError("TODO 2: the classifying call")
+    t0 = time.perf_counter()
+    reply = client.chat.completions.create(
+        model=model,
+        temperature=temperature,
+        max_tokens=200,
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "route_decision",
+                            "schema": Decision.model_json_schema()},
+        },
+        messages=[{"role": "system", "content": SYSTEM_ROUTER},
+                  {"role": "user", "content": text}],
+    )
+    raw = reply.choices[0].message.content
+    meta = {
+        "seconds": time.perf_counter() - t0,
+        "prompt_tokens": reply.usage.prompt_tokens,
+        "completion_tokens": reply.usage.completion_tokens,
+        "raw": raw,
+        "error": None,
+    }
+    try:
+        return Decision.model_validate_json(raw), meta
+    except ValidationError as exc:
+        meta["error"] = str(exc).splitlines()[0]
+        return None, meta
 
 
 # --------------------------------------------------------------------------
@@ -68,7 +93,15 @@ def classify(client, text: str, model: str = SMALL.name,
 # exercise exists to catch. Run the classifier over the twenty four queries
 # first, print the confidences, and then decide. On one of the two course
 # models the answer will surprise you.
-CONFIDENCE_FLOOR = None      # TODO 3a
+# Chosen after 00_confidence_probe.py (live, qwen3:4b-instruct, 2026-12-09):
+# 4 distinct values over 24 queries: 0.999 x14, 0.99 x8, 0.95 x1 (Q-24),
+# 0.0 x1 (Q-22, the prompt injection, routed correctly to `other`). All 24
+# routes were correct, so there is no wrong decision to calibrate against,
+# and any floor in (0, 0.95] fires on exactly one query: it would move the
+# injection attempt from `other` (declines) into `info` (answers freely).
+# A floor here can only make things worse, so it is disabled, and the code
+# path is kept for a model whose confidence carries information.
+CONFIDENCE_FLOOR = None
 
 # TODO 3b. Where does anything the policy rejects go?
 #
@@ -76,7 +109,10 @@ CONFIDENCE_FLOOR = None      # TODO 3a
 # DOES on the sender's behalf, and pick the one whose actions are easiest to
 # undo. One of the five logs a ticket, one escalates to a human, and one
 # only answers. That should decide it.
-SAFE_DEFAULT = None          # TODO 3b
+# info: it only answers. request logs a ticket and complaint escalates to a
+# person, so a wrong route there costs staff time; other declines, which can
+# drop a legitimate message. A wrong info answer is the cheapest to undo.
+SAFE_DEFAULT = "info"
 
 
 def apply_policy(decision: Decision | None, text: str) -> Routed:
@@ -102,7 +138,26 @@ def apply_policy(decision: Decision | None, text: str) -> Routed:
     it None when the decision stood. You will count these at the checkpoint,
     and "the policy fired sometimes" is not a count.
     """
-    raise NotImplementedError("TODO 3: the policy layer")
+    # 1. No valid decision at all.
+    if decision is None:
+        return Routed(decision=Decision(route=SAFE_DEFAULT, confidence=0.0,
+                                        evidence=""),
+                      applied_route=SAFE_DEFAULT,
+                      policy_fired="invalid_decision", evidence_ok=False)
+
+    # 2. Evidence must be a non-empty verbatim span. Exact substring, as in
+    #    week 2: the empty string is in every text, so it does not count.
+    evidence_ok = bool(decision.evidence) and decision.evidence in text
+    if not evidence_ok:
+        return Routed(decision=decision, applied_route=SAFE_DEFAULT,
+                      policy_fired="evidence_not_verbatim", evidence_ok=False)
+
+    # 3. Confidence floor.
+    if CONFIDENCE_FLOOR is not None and decision.confidence < CONFIDENCE_FLOOR:
+        return Routed(decision=decision, applied_route=SAFE_DEFAULT,
+                      policy_fired="below_threshold", evidence_ok=True)
+
+    return Routed(decision=decision, applied_route=decision.route)
 
 
 # --------------------------------------------------------------------------
