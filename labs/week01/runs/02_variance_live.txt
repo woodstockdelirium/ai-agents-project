@@ -1,0 +1,7 @@
+$ python labs/week01/starter/02_variance.py   (live, 2026-12-09)
+cell                       distinct   chars   median s
+------------------------------------------------------
+closed_short|t00               1/6      10       1.51
+closed_short|t10               1/6      10       1.28
+open_list|t00                  1/6     241      18.27
+open_list|t10                  6/6     193      15.35
