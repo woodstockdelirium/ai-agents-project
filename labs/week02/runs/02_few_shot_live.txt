@@ -1,0 +1,34 @@
+$ python labs/week02/starter/02_few_shot.py   (live, 2026-12-09)
+zero-shot: category  7/10  urgency  8/10  due_date  6/10  quote  8/10   invalid 2
+  5361 tokens, 280.3s over 10 documents
+
+few-shot: category  9/10  urgency 10/10  due_date  8/10  quote 10/10   invalid 0
+  8707 tokens, 315.7s over 10 documents
+
+field         zero-shot     few-shot    move
+--------------------------------------------
+category           7/10         9/10      +2
+urgency            8/10        10/10      +2
+due_date           6/10         8/10      +2
+quote              8/10        10/10      +2
+invalid               2            0
+
+example block costs 336 input tokens per call, 336000 per thousand calls
+example block alone: 0.0672 EUR per thousand calls on the small tier, price list 2026-08-10. Estimate.
+
+failures, zero-shot:
+   REQ-01 due_date invented a date: got '2026-02-03', expected None
+   REQ-04 category record failed validation
+   REQ-04 urgency record failed validation
+   REQ-04 due_date record failed validation
+   REQ-04 quote record failed validation
+   REQ-05 category record failed validation
+   REQ-05 urgency record failed validation
+   REQ-05 due_date record failed validation
+   REQ-05 quote record failed validation
+   REQ-08 category wrong label: got 'access', expected 'hardware'
+   REQ-10 due_date invented a date: got '2026-06-30', expected None
+failures, few-shot:
+   REQ-05 due_date invented a date: got '2026-01-31', expected None
+   REQ-08 category wrong label: got 'access', expected 'hardware'
+   REQ-10 due_date invented a date: got '2026-12-31', expected None

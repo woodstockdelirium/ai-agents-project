@@ -1,0 +1,104 @@
+{
+  "source": "live",
+  "examples": [
+    "EX-03",
+    "EX-02",
+    "EX-01",
+    "EX-04"
+  ],
+  "zero_shot": {
+    "hits": {
+      "category": 7,
+      "urgency": 8,
+      "due_date": 6,
+      "quote": 8
+    },
+    "invalid": 2,
+    "failures": [
+      [
+        "REQ-01",
+        "due_date",
+        "invented a date: got '2026-02-03', expected None"
+      ],
+      [
+        "REQ-04",
+        "category",
+        "record failed validation"
+      ],
+      [
+        "REQ-04",
+        "urgency",
+        "record failed validation"
+      ],
+      [
+        "REQ-04",
+        "due_date",
+        "record failed validation"
+      ],
+      [
+        "REQ-04",
+        "quote",
+        "record failed validation"
+      ],
+      [
+        "REQ-05",
+        "category",
+        "record failed validation"
+      ],
+      [
+        "REQ-05",
+        "urgency",
+        "record failed validation"
+      ],
+      [
+        "REQ-05",
+        "due_date",
+        "record failed validation"
+      ],
+      [
+        "REQ-05",
+        "quote",
+        "record failed validation"
+      ],
+      [
+        "REQ-08",
+        "category",
+        "wrong label: got 'access', expected 'hardware'"
+      ],
+      [
+        "REQ-10",
+        "due_date",
+        "invented a date: got '2026-06-30', expected None"
+      ]
+    ]
+  },
+  "few_shot": {
+    "hits": {
+      "category": 9,
+      "urgency": 10,
+      "due_date": 8,
+      "quote": 10
+    },
+    "invalid": 0,
+    "failures": [
+      [
+        "REQ-05",
+        "due_date",
+        "invented a date: got '2026-01-31', expected None"
+      ],
+      [
+        "REQ-08",
+        "category",
+        "wrong label: got 'access', expected 'hardware'"
+      ],
+      [
+        "REQ-10",
+        "due_date",
+        "invented a date: got '2026-12-31', expected None"
+      ]
+    ]
+  },
+  "extra_input_tokens_per_call": 336.0,
+  "example_block_eur_per_thousand_small_estimate": 0.0672,
+  "price_list_date": "2026-08-10"
+}
