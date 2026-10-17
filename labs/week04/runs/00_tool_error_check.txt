@@ -1,0 +1,31 @@
+Forced tool errors, checked for file paths (checkpoint 1).
+
+compute({"expression": "__import__('os').listdir('/')"})
+  errored=True  path_or_stack_leaked=False
+  -> error from compute: ValueError: only arithmetic is allowed: numbers, + - * / // % **, parentheses, and round, min, max, abs
+
+compute({"expression": "26 collections * 8.50 EUR"})
+  errored=True  path_or_stack_leaked=False
+  -> error from compute: ValueError: could not parse the expression: invalid syntax
+
+compute({"expression": ""})
+  errored=True  path_or_stack_leaked=False
+  -> error from compute: ValueError: expression must be a non-empty string
+
+search_services({"query": "fee")
+  errored=True  path_or_stack_leaked=False
+  -> error: the arguments were not valid JSON. Send an object such as {"query": "waste collection fee"}.
+
+search_services({"q": "fee"})
+  errored=True  path_or_stack_leaked=False
+  -> error: wrong arguments for search_services. Check the parameter names in its schema.
+
+delete_records({"all": true})
+  errored=True  path_or_stack_leaked=False
+  -> error: there is no tool called 'delete_records'. Available tools: compute, search_services.
+
+search_services("just a string")
+  errored=True  path_or_stack_leaked=False
+  -> error: the arguments must be a JSON object.
+
+schemas accepted shape: ['search_services', 'compute']

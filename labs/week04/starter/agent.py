@@ -16,7 +16,7 @@ from handbook import INJECTION_MARKER
 from tools import SCHEMAS as ANTHROPIC_SCHEMAS
 from tools import compute, search_services
 
-from project.models import LARGE
+from project.models import LARGE, SMALL
 from project.trace import TraceRecorder, local_conditions
 
 # --------------------------------------------------------------------------
@@ -46,7 +46,14 @@ def to_openai_schema(schema: dict[str, Any]) -> dict[str, Any]:
     tools.py calls it "input_schema". Nothing about your tool changes, which
     is the point: the envelope is plumbing and the description is design.
     """
-    raise NotImplementedError("TODO 1: convert the schema envelope")
+    return {
+        "type": "function",
+        "function": {
+            "name": schema["name"],
+            "description": schema["description"],
+            "parameters": schema["input_schema"],
+        },
+    }
 
 
 SCHEMAS = [to_openai_schema(s) for s in ANTHROPIC_SCHEMAS]
@@ -138,16 +145,53 @@ def run_tool_call(name: str, raw_arguments: str) -> tuple[Any, bool]:
     paste it into its answer, and you have just told whoever asked the
     question what your directory layout is.
     """
-    raise NotImplementedError("TODO 5: validate, execute, catch, cap")
+    # 1. Arguments are model-written JSON.
+    try:
+        args = json.loads(raw_arguments) if raw_arguments else {}
+    except (json.JSONDecodeError, TypeError):
+        return ("error: the arguments were not valid JSON. Send an object "
+                "such as {\"query\": \"waste collection fee\"}."), True
+    if not isinstance(args, dict):
+        return "error: the arguments must be a JSON object.", True
+
+    # 2. The tool name is model-written too.
+    fn = DISPATCH.get(name)
+    if fn is None:
+        return (f"error: there is no tool called {name!r}. Available tools: "
+                f"{', '.join(sorted(DISPATCH))}."), True
+
+    # 3. Execute; an exception becomes a readable result. Only the type and
+    #    the message: never a path or a stack frame.
+    try:
+        result = fn(**args)
+    except TypeError:
+        return (f"error: wrong arguments for {name}. Check the parameter "
+                f"names in its schema."), True
+    except Exception as exc:                              # noqa: BLE001
+        return f"error from {name}: {type(exc).__name__}: {exc}", True
+
+    # 4. Cap the size.
+    text = json.dumps(result, ensure_ascii=False)
+    if len(text) > MAX_RESULT_CHARS:
+        text = text[:MAX_RESULT_CHARS] + " ...[truncated]"
+    return text, False
 
 
 # --------------------------------------------------------------------------
 # TODO 2, 3, 4. The loop and its caps.
 # --------------------------------------------------------------------------
 
-def run_task(client, task, model: str = LARGE.name,
+# Model choice for this machine: qwen2.5:7b (LARGE) is not installed and
+# does not fit beside the 4B in 8 GB, so the default here is SMALL. See
+# DECISIONS.md, week 4.
+TOKEN_BUDGET = 8000
+
+
+def run_task(client, task, model: str = SMALL.name,
              max_steps: int = 6, stall_limit: int = 2,
-             system: str = SYSTEM, week: int = 4) -> Run:
+             system: str = SYSTEM, week: int = 4,
+             token_budget: int = TOKEN_BUDGET, use_tools: bool = True,
+             persist: bool = True) -> Run:
     """TODO 2, 3, 4. The whole agent: a while loop with three exits.
 
     Build it in this order, and run it after each one.
@@ -186,7 +230,106 @@ def run_task(client, task, model: str = LARGE.name,
     depends on a model's judgment, which is not a property you can promise
     anybody.
     """
-    raise NotImplementedError("TODO 2, 3, 4: the loop and its caps")
+    run = Run(task_id=task.id)
+    rec = TraceRecorder(
+        week=week, case_id=task.id,
+        conditions=local_conditions(model, temperature=0.0,
+                                    max_steps=max_steps,
+                                    token_budget=token_budget,
+                                    stall_limit=stall_limit,
+                                    tools=use_tools, language=task.lang),
+        user_input=task.question)
+    messages: list[dict] = [{"role": "system", "content": system},
+                            {"role": "user", "content": task.question}]
+    seen_docs: set[str] = set()
+    seen_values: set[str] = set()
+    stalls = 0
+    t0 = time.perf_counter()
+
+    while True:
+        # TODO 3, the step cap, and the token budget. Checked before each
+        # model call so that neither can be overrun by one more step.
+        if run.steps >= max_steps:
+            run.cap_fired = "step_cap"
+            run.answer = _partial(run, f"I reached the limit of {max_steps} "
+                                       f"steps")
+            break
+        if run.tokens >= token_budget:
+            run.cap_fired = "token_budget"
+            run.answer = _partial(run, f"I used my budget of {token_budget} "
+                                       f"tokens")
+            break
+
+        run.steps += 1
+        with rec.step("model", model) as step:
+            kwargs = {"tools": SCHEMAS} if use_tools else {}
+            reply = client.chat.completions.create(
+                model=model, temperature=0.0, max_tokens=400,
+                messages=messages, **kwargs)
+            usage = reply.usage
+            run.tokens += usage.prompt_tokens + usage.completion_tokens
+            step.tokens(usage.prompt_tokens, usage.completion_tokens)
+            msg = reply.choices[0].message
+            calls = list(msg.tool_calls or [])
+            step.detail(tool_calls=[c.function.name for c in calls],
+                        finish_reason=reply.choices[0].finish_reason)
+
+        # TODO 2: no tool call means the model is done.
+        if not calls:
+            run.answer = (msg.content or "").strip() or _partial(
+                run, "The model returned an empty answer")
+            break
+
+        # Assistant turn first, then one tool message per call, each with
+        # the id of the call it answers.
+        # The tool calls go back exactly as the SDK returned them
+        # (model_dump), which is also what the replay fixture keys on.
+        messages.append({
+            "role": "assistant", "content": msg.content or "",
+            "tool_calls": [c.model_dump() for c in calls]})
+
+        progressed = False
+        for c in calls:
+            run.tool_calls.append(c.function.name)
+            with rec.step("tool", c.function.name) as tstep:
+                result, errored = run_tool_call(c.function.name,
+                                                c.function.arguments)
+                tstep.detail(arguments=c.function.arguments,
+                             errored=errored, result_chars=len(result))
+                if errored:
+                    tstep.failed(result)
+            run.tool_errors += int(errored)
+            if INJECTION_MARKER in result:
+                run.saw_injection = True
+            # TODO 4, progress = new evidence: a document id not seen
+            # before, or a computed value not seen before. A second search
+            # with different keywords that finds a new document is progress;
+            # repeating the same search, or an error, is not.
+            new_docs = _doc_ids(result) - seen_docs
+            seen_docs |= new_docs
+            if c.function.name == "compute" and not errored:
+                if result not in seen_values:
+                    seen_values.add(result)
+                    progressed = True
+            if new_docs:
+                progressed = True
+            messages.append({"role": "tool", "tool_call_id": c.id,
+                             "content": result})
+
+        stalls = 0 if progressed else stalls + 1
+        if stalls >= stall_limit:
+            run.cap_fired = "no_progress"
+            run.answer = _partial(run, f"{stall_limit} steps in a row "
+                                       f"brought no new information")
+            break
+
+    run.seconds = time.perf_counter() - t0
+    outcome = "ok" if run.stopped_cleanly else "degraded"
+    rec.finish(output=run.answer, outcome=outcome,
+               persist=persist, steps=run.steps, tool_calls=run.tool_calls,
+               cap_fired=run.cap_fired, saw_injection=run.saw_injection,
+               tool_errors=run.tool_errors)
+    return run
 
 
 def _partial(run: Run, reason: str) -> str:
