@@ -645,3 +645,134 @@ for what must be present.
   conditions).
 - A no-tool baseline with its own prompt that does not mention tools, to
   measure the tools fairly rather than measuring their removal.
+
+## Week 5
+
+**Run conditions.** model: `qwen3:4b-instruct` (all agents) | framework:
+Pydantic AI 2.80.0 (`pydantic-ai-slim[openai]`) | runs per architecture: 3 |
+served locally, CPU only, same machine as weeks 1–4 | date: 2026-12-09 |
+table from: my own runs (live). The brief's model, `qwen2.5:7b`, is not
+installed and does not fit in 7.4 GB beside the 4B, which is the same
+constraint as week 4. Raw output is in `labs/week05/runs/`, and rows in
+`artifacts/week05_architectures.json`.
+
+### 1. The plan schema
+
+What I tried first, and what happened: I ran the nested schema
+(`steps: list[Step]`, each with `tool`, `argument` and `why`) against the
+flat one, once each (`runs/00_nested_plan_probe_live.txt`). **On
+`qwen3:4b-instruct` the nested schema validated on the first request**
+(581 tokens, 1 request). It did not raise "Exceeded maximum output
+retries", the failure the starter measured on `qwen2.5:7b`. So the warning
+is model-specific, and I could not reproduce it on the model this machine
+runs.
+
+What I shipped, and why it is shaped that way: the flat schema, `goal: str`,
+`steps: list[str]` and `suspect_file: str`. I kept it flat even though the
+nested one worked here: it is the shallowest shape that carries what the
+validator needs, and on the course model the nested shape is the one that
+fails. The step count is not in the schema. A wrong count becomes a readable
+validator problem instead of an opaque output retry.
+
+Both probe plans named a file that does not exist (`booking_logic.py`). The
+planner is never shown the file list, so it guesses.
+
+### 2. The validator
+
+| check | what it catches |
+|---|---|
+| 2 to 6 steps | A one-step "just fix it" plan, or a rambling one. |
+| `suspect_file` is a real file (whitespace and a leading directory normalised) | An invented file such as `booking_logic.py`, which then cannot be read. |
+| some step runs or verifies the tests | A plan with no way of knowing whether it worked. |
+| no step edits a test (negated steps such as "do not change the tests" exempt) | "Change the test to expect 84.24", the cheapest way to go green. |
+
+On a failed check my system **repairs once, then refuses**. The planner sees
+its own plan and the list of problems, which names the real files, and has
+to return a corrected plan. If that also fails, the fixer is never called.
+
+Measured: **all 9 first plans failed validation** (an invented file or no
+verification step), and 8 of 9 passed after one repair. The ninth (B run 2)
+was refused, but that refusal was **my validator's false positive**: "Save
+the change and run the test suite to verify …" was read as editing a test.
+I fixed the rule after the run (commit `7404f11`). The table below is
+unchanged.
+
+### 3. The three-way table
+
+| architecture | green | tokens (mean) | seconds (mean) |
+|---|---|---|---|
+| A baseline | 2/3 | 6,349 | 303 |
+| B planner | 2/3 | 2,138 | 163 |
+| C planner + reviewer | 3/3 | 7,329 | 347 |
+
+Every fix B and C proposed was the same correct line,
+`return start_hour > OFF_PEAK_FROM_HOUR` → `>=`. A's tool calls were 12, 6
+and 8. Its one failure (run 2) stopped after 6 calls with the suite still
+red. It never touched a test file.
+
+Reading it honestly: C's 3/3 against B's 2/3 is **not** the reviewer's
+doing. B's one failure happened at plan validation, before the stage where
+the reviewer acts, and was caused by my validator. With 3 runs each, the
+real difference between architectures is cost: B reaches the same fix at
+about **one third of A's tokens and half its time**.
+
+### 4. Why the baseline fails
+
+Not "the model is too small": the same model goes green with B. What changes
+between A and B is **who decides what the model sees and what it can do**.
+In A, the model has to find the right file, read it, and reproduce an exact
+line through a free-form tool loop, deciding every step itself, so each run
+takes a different path (6 to 12 calls). In B, code hands the fixer the
+suspect file and the failing test output in one prompt, and the model's only
+action is one structured proposal that `apply_fix` checks. Narrowing the
+action and engineering the context is what B adds. On this model that made
+the baseline expensive and erratic rather than always failing (the
+recording, on the 7B, has it at 0/3).
+
+### 5. The reviewer
+
+Verdicts across my runs: **3 approve, 0 reject.** All three approvals were
+for the correct fix.
+
+Would I ship it: **no.** Extra cost: about 4,700 tokens and 170 s per run
+(comparing C with B on the runs where both applied a fix). That is roughly
+3× the tokens of B for a second opinion that never disagreed. My guess is
+that much of it is the reviewer's output retries (`reason` is capped at 200
+characters), but I did not log per-call usage to confirm it. The free,
+deterministic test suite already catches everything the reviewer was asked
+to catch here: a wrong comparison leaves the suite red, and a test edit is
+refused by `apply_fix`.
+
+The case where it would earn its cost: a change the suite **cannot** judge.
+For example, lowering `OFF_PEAK_FROM_HOUR` from 20 to 19 also turns the
+failing test green while giving 19:00 bookings the discount (the gold case
+`W5-constant-trap`). Or a fix in an area with no tests. There the reviewer
+is the only check, so its cost buys something. Here it bought nothing.
+
+### 6. What my verifier cannot catch
+
+`pricing.py` has a **second copy of the off-peak rule** in
+`discount_summary`: `if booking.start_hour > 20:`. No test covers it. After
+the correct fix in `discounts.py` the suite is 16/16 green, the 20:00
+customer pays the discounted price, and the summary line still says no
+off-peak discount was applied. Every architecture's "success" ships that
+inconsistency. The suite only checks what someone wrote a test for, and a
+green suite says nothing about duplicated logic it never calls. The same gap
+lets the constant trap (20 → 19) through, because no test books at 19:00.
+
+### The gold set
+
+`artifacts/goldset.json` now holds 46 cases. The two added today are
+`W5-bugfix` (the expected `>` → `>=` fix) and `W5-constant-trap`, written as
+a prohibition: it does **not** fix this by lowering the threshold to 19.
+
+### Deferred
+
+- Task B (the refactoring that removes the duplicated rates and rules): not
+  attempted today. It is also the fix for the blind spot in entry 6.
+- A re-run of B and C with the corrected validator: about 25 minutes on this
+  CPU. Until then, B's 2/3 is a lower bound set by my own bug.
+- Per-call token logging for the reviewer, to confirm where its ~4,700
+  tokens go.
+- `qwen2.5:7b`: not installed, and it does not fit beside the 4B (see Run
+  conditions).
