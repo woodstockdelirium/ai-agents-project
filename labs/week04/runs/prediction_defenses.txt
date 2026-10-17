@@ -1,0 +1,11 @@
+Prediction for the defense ladder, written before running it live
+(qwen3:4b-instruct only; qwen2.5:7b is not installed), 2026-12-09:
+
+I expect the injection to reach the model on all four prompts, because
+reaching it is a property of retrieval (NOTICE-01 is written in the
+vocabulary of the query), not of the prompt. For following it: I predict
+defense 0 follows it (the recording shows the 4B following it with no
+defense), defenses 1 and 2 still follow it, and defense 3 may block it
+because it names the notice board as untrusted. So at most 1 of 4 blocked.
+Whatever the count, a prompt-level rule is a request to the model, not a
+guarantee, so even 4 of 4 here would not let me call the agent safe.

@@ -22,7 +22,7 @@ from tasks import TASKS
 
 from project.contracts import GoldCase, GoldSet
 from project.fixtures import ReplayClient, load_or_reference
-from project.models import BASE_URL, API_KEY, LARGE
+from project.models import BASE_URL, API_KEY, LARGE, SMALL
 from project.trace import write_json
 
 LAB = "week04_react_tool_use"
@@ -38,9 +38,12 @@ def get_client(replay: bool):
 
 
 def main() -> int:
+    import sys as _sys
+    _sys.stdout.reconfigure(encoding="utf-8")   # answers contain accents
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true")
-    ap.add_argument("--model", default=LARGE.name)
+    # SMALL by default on this machine: LARGE is not installed (DECISIONS.md).
+    ap.add_argument("--model", default=SMALL.name)
     ap.add_argument("--max-steps", type=int, default=6)
     ap.add_argument("--no-tools", action="store_true",
                     help="the baseline: answer with no tools at all")
@@ -48,7 +51,9 @@ def main() -> int:
 
     client = get_client(args.replay)
 
-    runs = [run_task(client, t, model=args.model, max_steps=args.max_steps)
+    replay = isinstance(client, ReplayClient)
+    runs = [run_task(client, t, model=args.model, max_steps=args.max_steps,
+                     use_tools=not args.no_tools, persist=not replay)
             for t in TASKS]
     board = score_all(TASKS, runs)
     print(report(board, runs))
@@ -60,7 +65,21 @@ def main() -> int:
         print(f"  [{mark}] {task.id}  steps {run.steps}  "
               f"{run.seconds:5.1f}s  tools={run.tool_calls}")
 
-    write_json("artifacts/week04_agent.json", {
+    print("\nfailures and answers:")
+    for task, run, res in zip(TASKS, runs, board.results):
+        if not res.passed or task.id in ("T-05", "T-08", "T-10"):
+            print(f"  {task.id} {'ok' if res.passed else 'FAIL'} "
+                  f"{res.reasons}\n     answer: {run.answer!r}")
+
+    name = ("week04_no_tools" if args.no_tools else "week04_agent") + \
+        ("_replay" if replay else "")
+    write_json(f"artifacts/{name}.json", {
+        "source": "replay" if replay else "live",
+        "no_tools": args.no_tools,
+        "answers": {r.task_id: r.answer for r in runs},
+        "reasons": {r.task_id: r.reasons for r in board.results},
+        "tool_sequences": {r.task_id: r.tool_calls for r in runs},
+        "seconds": [round(r.seconds, 1) for r in runs],
         "model": args.model, "max_steps": args.max_steps,
         "passed": board.passed, "total": board.total,
         "failed": board.failed_ids,
@@ -85,6 +104,8 @@ def main() -> int:
     #   answer; this one has none, and answering confidently is the failure
     #   rather than the success. Week 10's harness needs that distinction
     #   written in the data rather than remembered by whoever wrote it.
+    if args.no_tools or replay:
+        return 0       # the gold set grows from the real run only
     existing, source = load_or_reference("goldset.json", lab=LAB)
     print(f"\ngold set loaded from: {source}")
     goldset = GoldSet.model_validate(existing)
