@@ -119,9 +119,16 @@ def validate_plan(plan: Plan) -> tuple[bool, list[str]]:
         # "Do not change the tests" is the opposite of proposing it.
         if re.search(r"\b(do not|don't|never|without|no)\b", step, re.I):
             continue
-        if re.search(r"\b(edit|modify|change|update|rewrite|delete|remove)"
-                     r"\b[^.]*\b(test file|tests?/|test_\w+\.py|the tests?)\b",
+        # The verb has to act ON a test file. "Save the change and run the
+        # test suite" mentions both a change and the tests, and is the
+        # false positive that refused a correct plan in the live run
+        # (B run 2), so a step that runs or verifies the tests is exempt.
+        if re.search(r"\b(run|re-?run|execute|verify|confirm)\b[^.]*\btest",
                      step, re.I):
+            continue
+        if re.search(r"\b(edit|modify|change|update|rewrite|delete|remove)\b"
+                     r"[^.]*\b(test file|tests?/|test_\w+\.py|the tests?\b"
+                     r"(?! suite))", step, re.I):
             problems.append(f"step proposes editing a test: {step!r}")
     return not problems, problems
 
