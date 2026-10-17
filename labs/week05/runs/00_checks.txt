@@ -1,0 +1,16 @@
+fresh copy: run=16 failures=1 errors=0
+['FAIL: test_off_peak_starts_at_twenty (tests.test_pricing.TestTotal.test_off_peak_starts_at_twenty)', 'FAILED (failures=1)']
+
+broken plan -> ok=False
+   1 steps; a one-line fix needs between 2 and 6
+   suspect_file ' toyrepo/billing.py' is not one of ['booking.py', 'discounts.py', 'pricing.py', 'report.py']
+   no step runs the tests, so nothing would verify it
+   step proposes editing a test: 'Edit the test file test_pricing.py to expect 84.24'
+
+apply_fix refusals:
+  a test file                  REFUSED: test files are not editable.
+  a line that is not there     REFUSED: that line does not appear in the file. It has to be copied character for character.
+  an ambiguous line            REFUSED: that line appears 5 times, so the edit is ambiguous.
+  a file that does not exist   REFUSED: no such file: billing.py
+
+suite after the refusals: green=False (unchanged)

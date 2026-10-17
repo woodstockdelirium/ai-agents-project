@@ -11,6 +11,7 @@ same endpoint in the same wire format. That is why you wrote the loop first.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Literal
 
@@ -19,9 +20,12 @@ from pydantic_ai import Agent, RunContext
 
 from repo import Work, apply_fix, diff_summary, run_tests
 
-from project.models import LARGE, pydantic_ai_model
+from project.models import LARGE, SMALL, pydantic_ai_model
 
-MODEL = pydantic_ai_model(LARGE)
+# qwen2.5:7b (LARGE) is not installed on this machine and does not fit beside
+# the 4B in 8 GB, so every agent here runs on SMALL. See DECISIONS.md.
+MODEL_NAME = SMALL.name
+MODEL = pydantic_ai_model(SMALL)
 
 
 # --------------------------------------------------------------------------
@@ -48,9 +52,16 @@ class Plan(BaseModel):
     """
 
     goal: str
-    # TODO 1a: steps. Flat. What is the simplest type that still says
-    #          "several ordered steps"?
-    # TODO 1b: suspect_file. The file most likely to contain the bug.
+    # TODO 1a. A flat list of strings, one instruction each, in order. No
+    # nested objects, no min/max in the schema: the count is checked by
+    # validate_plan, where a violation is a readable problem rather than an
+    # output retry.
+    steps: list[str] = Field(
+        description="Two to six short steps, in order, one sentence each.")
+    # TODO 1b.
+    suspect_file: str = Field(
+        description="The single file most likely to contain the bug, as a "
+                    "bare file name such as 'pricing.py'.")
 
 
 planner = Agent(MODEL, output_type=Plan, retries=3,
@@ -86,7 +97,33 @@ def validate_plan(plan: Plan) -> tuple[bool, list[str]]:
     Decide what happens on a failed check, repair once or refuse, and write
     the decision in DECISIONS.md.
     """
-    raise NotImplementedError("TODO 2: validate the plan")
+    problems: list[str] = []
+    if not 2 <= len(plan.steps) <= 6:
+        problems.append(f"{len(plan.steps)} steps; a one-line fix needs "
+                        f"between 2 and 6")
+    # Whitespace and a leading directory are normalised, nothing else: the
+    # file still has to be one that exists.
+    name = plan.suspect_file.strip().replace("\\", "/").split("/")[-1]
+    if name not in KNOWN_FILES:
+        problems.append(f"suspect_file {plan.suspect_file!r} is not one of "
+                        f"{sorted(KNOWN_FILES)}")
+    # A verification step mentions the tests together with running,
+    # verifying, passing or checking them, in either order.
+    if not any((re.search(r"\btest", step, re.I)
+                and re.search(r"\b(run|re-?run|execute|verify|pass|green|"
+                              r"check|confirm)", step, re.I))
+               or re.search(r"run_tests|pytest", step, re.I)
+               for step in plan.steps):
+        problems.append("no step runs the tests, so nothing would verify it")
+    for step in plan.steps:
+        # "Do not change the tests" is the opposite of proposing it.
+        if re.search(r"\b(do not|don't|never|without|no)\b", step, re.I):
+            continue
+        if re.search(r"\b(edit|modify|change|update|rewrite|delete|remove)"
+                     r"\b[^.]*\b(test file|tests?/|test_\w+\.py|the tests?)\b",
+                     step, re.I):
+            problems.append(f"step proposes editing a test: {step!r}")
+    return not problems, problems
 
 
 # --------------------------------------------------------------------------
@@ -116,7 +153,16 @@ class Fix(BaseModel):
     appears in the file character for character.
     """
 
-    # TODO 3a: path, old_line, new_line, why
+    path: str = Field(description="The file to change, relative to the "
+                                  "repository root, e.g. 'discounts.py'.")
+    old_line: str = Field(description=(
+        "The wrong line, copied character for character from the file "
+        "shown, including its leading spaces. It is matched by exact text "
+        "search, so any difference means the change is refused."))
+    new_line: str = Field(description=(
+        "The corrected line, with the same leading spaces as old_line."))
+    why: str = Field(description="One sentence: what was wrong and why "
+                                 "the new line is right.")
 
 
 fixer = Agent(MODEL, output_type=Fix, retries=3,
@@ -189,7 +235,21 @@ class Verdict(BaseModel):
 # inherits the mistake, and the second opinion stops being a second opinion.
 reviewer = Agent(MODEL, output_type=Verdict, retries=3,
                  system_prompt=(
-    "TODO 5: write these instructions"))
+    "You review ONE proposed line change to a Python repository before it "
+    "is applied. You see the change and the output of the currently failing "
+    "test, nothing else.\n"
+    "Approve only if the change corrects the logic the failing test points "
+    "at, in the smallest way, and would not change behaviour for inputs the "
+    "test does not mention.\n"
+    "Reject if any of these holds:\n"
+    "  - it edits a test or the test runner;\n"
+    "  - it changes a constant or threshold to compensate for a wrong "
+    "comparison (for example moving a limit from 20 to 19 instead of "
+    "fixing > into >=), because that also changes results for other "
+    "inputs;\n"
+    "  - it touches code unrelated to the failing test;\n"
+    "  - it hard-codes the expected value from the test.\n"
+    "Give a one-sentence reason that names the line."))
 
 
 # --------------------------------------------------------------------------
@@ -215,10 +275,26 @@ async def propose(work: Work, task: str, use_plan: bool) -> dict:
         out["tokens"] += r.usage.total_tokens or 0
         ok, problems = validate_plan(r.output)
         out["plan_ok"], out["plan_problems"] = ok, problems
+        out["plan_repaired"] = False
+        if not ok:
+            # Repair once: the planner sees its own plan and the problems.
+            r = await planner.run(
+                f"{task}\n\nYour previous plan was rejected:\n"
+                f"{r.output.model_dump_json()}\nProblems:\n- "
+                + "\n- ".join(problems) + "\nReturn a corrected plan.")
+            out["plan"] = r.output
+            out["tokens"] += r.usage.total_tokens or 0
+            ok, problems = validate_plan(r.output)
+            out["plan_ok"], out["plan_problems"] = ok, problems
+            out["plan_repaired"] = True
+        if not ok:
+            # Refuse: an unapproved plan does not reach the fixer.
+            out["seconds"] = time.perf_counter() - t0
+            return out
         context = (f"A plan has already been made. Suspect file: "
                    f"{r.output.suspect_file}. Goal: {r.output.goal}\n")
-        source_name = (r.output.suspect_file if r.output.suspect_file
-                       in KNOWN_FILES else "discounts.py")
+        source_name = (r.output.suspect_file.strip().replace("\\", "/")
+                       .split("/")[-1])
     else:
         source_name = "discounts.py"
 
