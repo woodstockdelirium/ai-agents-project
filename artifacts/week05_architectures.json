@@ -1,0 +1,152 @@
+{
+  "source": "live",
+  "model": "qwen3:4b-instruct",
+  "rows": [
+    {
+      "architecture": "A baseline",
+      "green": true,
+      "tests_touched": false,
+      "tool_calls": 12,
+      "tokens": 10613,
+      "seconds": 539.5
+    },
+    {
+      "architecture": "B planner",
+      "green": true,
+      "plan_ok": true,
+      "plan_problems": [],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the code that determines whether a booking is during off-peak hours.",
+        "Check the condition that evaluates if the start time is at or after - 20:00.",
+        "Ensure the condition includes equality (>=) to capture bookings starting exactly at 20:00.",
+        "Verify that the off-peak discount is applied in the logic when the condition is met.",
+        "Confirm that the fix resolves the test failure without altering any test files."
+      ],
+      "applied": "applied",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 2492,
+      "seconds": 213.3
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": true,
+      "plan_ok": true,
+      "plan_problems": [],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the code that determines whether a booking starts at 20:00 or later.",
+        "Check the condition that evaluates if the start time is greater than or equal to 20:00.",
+        "Ensure the time comparison includes 20:00 as a valid start time by using >= instead of >.",
+        "Verify that the off-peak discount applies to bookings starting at 20:00 or later by testing a booking with a start time of exactly 20:00.",
+        "Confirm the test passes without changing any test files."
+      ],
+      "applied": "applied",
+      "verdict": "approve",
+      "verdict_reason": "The change ensures hour 20 is included in off-peak, fixing the test failure without altering behavior for other inputs.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 7478,
+      "seconds": 405.3
+    },
+    {
+      "architecture": "A baseline",
+      "green": false,
+      "tests_touched": false,
+      "tool_calls": 6,
+      "tokens": 3242,
+      "seconds": 138.0
+    },
+    {
+      "architecture": "B planner",
+      "green": false,
+      "plan_ok": false,
+      "plan_problems": [
+        "step proposes editing a test: 'Save the change and run the test suite to verify that a booking starting at exactly 2่าน receives the off-peak discount.'"
+      ],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the function in discounts.py that determines off-peak eligibility based on start time.",
+        "Locate the condition that checks if the start time is greater than 20:00 and update it to use 'greater than or equal to' (>= 20:00).",
+        "Save the change and run the test suite to verify that a booking starting at exactly 2่าน receives the off-peak discount.",
+        "Ensure no other conditions or edge cases are affected, such as bookings before or after 20:00.",
+        "Confirm that the test passes and the fix is robust by checking a few edge cases in the test output."
+      ],
+      "applied": "refused: plan failed validation after one repair",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": null,
+      "tokens": 1324,
+      "seconds": 110.6
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": true,
+      "plan_ok": true,
+      "plan_problems": [],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the code that determines whether a booking is during off--peak hours.",
+        "Check the condition in discounts.py to ensure it includes 20:00 as a valid start time for the off-peak discount.",
+        "Modify the condition to explicitly include 20:00 as a valid start time.",
+        "Verify that the test passes after the change without regressions.",
+        "Update the documentation in discounts.py to clarify that 20:00 is included in off-peak hours."
+      ],
+      "applied": "applied",
+      "verdict": "approve",
+      "verdict_reason": "The change ensures start_hour 20 is included in off-peak, fixing the pricing to 65.52 with minimal, targeted alteration.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 7451,
+      "seconds": 317.2
+    },
+    {
+      "architecture": "A baseline",
+      "green": true,
+      "tests_touched": false,
+      "tool_calls": 8,
+      "tokens": 5192,
+      "seconds": 229.9
+    },
+    {
+      "architecture": "B planner",
+      "green": true,
+      "plan_ok": true,
+      "plan_problems": [],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the condition in the code that determines if a booking is during off-peak hours.",
+        "Ensure the condition uses >= 20:00 rather than > 20:00 to include bookings starting at exactly 20:00.",
+        "Verify the updated condition is correctly applied in the discount logic section of the code.",
+        "Confirm the fix works by testing a booking that starts at 20:00 and applies the off-peak discount.",
+        "If the issue persists, check whether the time parsing in the booking model correctly handles 20:00."
+      ],
+      "applied": "applied",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 2599,
+      "seconds": 166.4
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": true,
+      "plan_ok": true,
+      "plan_problems": [],
+      "plan_repaired": true,
+      "plan_steps": [
+        "Identify the condition in the code that determines whether a booking is during off-peak hours.",
+        "Check if the comparison for the start time is strictly greater than 20:_00, which would exclude 20:00.",
+        "Modify the condition to include 20:00 or later, ensuring bookings starting at exactly 20:00 are eligible for the off-peak discount.",
+        "Verify that the change aligns with the original logic without altering any test files.",
+        "Ensure the fix is minimal and does not introduce any unintended side effects."
+      ],
+      "applied": "applied",
+      "verdict": "approve",
+      "verdict_reason": "Adjusts boundary condition to include hour 20, matching test expectation for off-peak pricing.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 7059,
+      "seconds": 317.4
+    }
+  ]
+}
