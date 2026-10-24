@@ -1,0 +1,35 @@
+run 1: store is empty for A. Muller, writing three facts
+run it again: the second run should find them
+
+handles: ['fact-c86ca4dbb5172fe2', 'fact-af496dda23ef0149', 'fact-f2b03ecf6f9408bf'] ...
+
+search A. Muller 'waste bin collected': ['[2026-12-09] waste: 240 litre bin, collected fortnightly']
+  B. Weber's fact leaked: False
+search A. Muller 'address': ['[2026-12-09] address: moved to 3 rue du Moulin, Remerbaach', '[2026-12-09] address: 12 rue des Jardins, Remerbaach']
+
+k and the tokens it adds to a call (estimate, ~4 chars/token):
+  k=1: 1 facts, ~14 tokens
+  k=3: 3 facts, ~42 tokens
+  k=5: 3 facts, ~42 tokens
+
+400 facts (40 residents x 10): 400 writes took 0.53s (each write rewrites the whole 107 KB file), one search 0.46 ms, returned 3 facts, ~48 tokens
+
+forget(fact-c86ca4dbb5172fe2) -> True; again -> False; forget('fact-0006') -> False
+----
+run 2+: found 3 facts for A. Muller written by a previous process -> the store survived the restart
+
+handles: ['fact-af496dda23ef0149', 'fact-f2b03ecf6f9408bf', 'fact-990f0cb05e18bef5'] ...
+
+search A. Muller 'waste bin collected': ['[2026-12-09] waste: 240 litre bin, collected fortnightly']
+  B. Weber's fact leaked: False
+search A. Muller 'address': ['[2026-12-09] address: moved to 3 rue du Moulin, Remerbaach', '[2026-12-09] address: 12 rue des Jardins, Remerbaach']
+
+k and the tokens it adds to a call (estimate, ~4 chars/token):
+  k=1: 1 facts, ~14 tokens
+  k=3: 3 facts, ~42 tokens
+  k=5: 3 facts, ~42 tokens
+
+400 facts (40 residents x 10): 400 writes took 0.50s (each write rewrites the whole 107 KB file), one search 0.32 ms, returned 3 facts, ~48 tokens
+
+forget(fact-af496dda23ef0149) -> True; again -> False; forget('fact-0006') -> False
+----

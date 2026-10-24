@@ -27,3 +27,7 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Week 6 memory store: resident data, kept out of git history so that
+# forget() actually removes it (see DECISIONS.md, week 6)
+artifacts/memory_store*.json
