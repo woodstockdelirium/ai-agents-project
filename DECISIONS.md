@@ -776,3 +776,139 @@ a prohibition: it does **not** fix this by lowering the threshold to 19.
   tokens go.
 - `qwen2.5:7b`: not installed, and it does not fit beside the 4B (see Run
   conditions).
+
+## Week 6
+
+**Run conditions.** MCP SDK version: `mcp` 2.0.0rc1 (installed with `--pre`)
+| specification revision: 2026-07-28 | model: `qwen3:4b-instruct` (memory
+comparison only; blocks 1 and 2 use no model) | Pydantic AI 2.80.0 | served
+locally, CPU only | date: 2026-12-09. Raw output is in `labs/week06/runs/`.
+
+### 1. The handle
+
+Format I chose: facts are `fact-` plus 16 hex characters (64 random bits,
+`secrets.token_hex(8)`), and cases keep the starter's `case-` plus 12 hex
+characters. Example: `fact-a3f19509849f3a3c`.
+
+A guessable handle would expose: with `fact-0007`, the count of facts
+(roughly how many residents have talked to the help desk) and every other
+handle by counting: `fact-0006` is somebody else's fact, readable or
+deletable by anyone who holds one handle. Checked: `forget('fact-0006')`
+finds nothing.
+
+Without a handle, the server would have had to remember between calls which
+resident each conversation was about. That is session state, held in
+memory, and behind a load balancer the second call could land on an instance
+that never saw the first. With the handle, any instance can answer, because
+the state travels in the request: `case-ab7870a4d950` minted on :8000
+resolved to "A. Muller" on :8001.
+
+The handle is a bearer token, though. Anyone holding it can read the case.
+There is no authorization check yet. That is the homework, and week 12 will
+attack it.
+
+### 2. Conflict and retention
+
+- A write that contradicts an older fact: **keep both**, because overwriting
+  loses what changed and when. `recall` returns the newer one first and
+  prefixes every fact with its date, so the model sees "moved to 3 rue du
+  Moulin" above "12 rue des Jardins" and the tool description tells it to
+  trust the newer. Checked in `runs/00_memory_checks.txt`. (A tie-break bug
+  first returned the older address first when both were written in the same
+  second; ties now go to the later write.)
+- How long a record lives: **90 days** from writing (`RETENTION_DAYS`).
+  Expired facts are excluded from `search` and purged from the file on the
+  next load. 90 days covers an open request and its follow-up; keeping a
+  resident's details longer than the purpose needs is what storage
+  limitation forbids. Cases do not expire yet, which I state here rather
+  than leave unsaid.
+
+### 3. What k costs
+
+k = 3. Tokens added per call: about 42 for three facts here (estimate at
+~4 characters per token, not a tokenizer), on every call that recalls.
+
+At four hundred facts (40 residents × 10, measured), one `search` still takes
+0.3 ms and still returns 3 facts (~47 tokens), because `k` bounds the cost
+to the model, not the store size. What does not scale is the store:
+**every write rewrites the whole file** (107 KB at 400 facts, 400 writes in
+0.5 s), and every search scans every fact of that subject. Two server
+instances writing at the same moment can also lose a write, since there is
+no lock. A file is fine for a lab; at thousands of residents this needs a
+real database, and week 7 replaces the scoring with embeddings.
+
+### 4. Memory off against memory on
+
+The starter has no script for this, so I wrote `04_memory_compare.py`. A
+resident asks in a second conversation which bin they have and how often it
+is collected. They gave those details in an earlier one, and memory is
+reached through the MCP server. 3 runs each:
+
+| | tokens (mean) | turns to finish | model requests (mean) |
+|---|---|---|---|
+| memory off | 554 | **never** within 3 turns (0/3 finished) | 3.0 |
+| memory on | 663 | **1** (3/3 finished) | 2.0 |
+
+Memory costs more tokens per conversation turn (the `recall` call and its
+result) and saved every turn of asking the resident. With memory off the
+agent did not even finish after the resident repeated the details: it kept
+asking them to "verify your full name and address". Part of that is my own
+system prompt ("never guess a resident's personal details: ask"), so the
+memory-off failure is partly prompt-induced. Even so, the resident had to
+repeat themselves in every run, and with memory on they never did.
+
+### 5. The protocol, at the wire
+
+| server mode | status | Mcp-Session-Id | answered |
+|---|---|---|---|
+| stateless_http=True | 200 | none | yes |
+| stateless_http=False | 400 | present (`0817b6ad…`) | no |
+
+The error the session-mode server returned, quoted exactly:
+
+`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Bad Request: Missing session ID"}}`
+
+Both servers received the identical request: a raw `tools/list` with the
+protocol version, client info and capabilities in `params._meta`. I checked
+the key names against the SDK's own constants rather than guessing.
+
+Why the two-server handle demonstration does not prove this on its own: it
+passes identically under the old session protocol. Each client call opens
+its own connection, and the handle resolves on :8001 only because both
+instances read the same file on disk. It shows that a file is a file. Only
+the raw request distinguishes the two modes, because only it fails when
+statelessness is switched off.
+
+### 6. What forget does not reach
+
+`forget` hard-deletes the fact from the store file, and that is all it
+reaches. It does not reach:
+- anything already copied into a running conversation's messages, where
+  the model has read it and can repeat it;
+- traces: `artifacts/traces.jsonl` keeps every model output verbatim, and
+  in week 6 those include "You have a 240-litre waste bin";
+- copies: backups, logs, and git history. That is why the store itself is
+  git-ignored: committed once, a deleted fact would survive in history
+  forever.
+
+For a resident who asks to be deleted, a truthful answer is "deleted from
+the help desk's memory", with the traces and backups purged on their own
+schedule, not "it is gone".
+
+### Block 3, A2A (observed)
+
+The client read the card's `skills` and sent question two nowhere, because
+no `summarize` skill is declared. A delegated task came back `completed` with
+an artifact (`heures d'ouverture`). A failed task is a state, not an
+exception, and the client falls back to the local glossary and marks the
+answer degraded. On timeout, the task id is kept, because the work may still
+be running and an abandoned id can never be chased or cancelled. An artifact
+with no text part is reported as a mismatch rather than stringified.
+
+### Deferred
+
+- Building the A2A channel myself (take-home).
+- An authorization check on handles (homework): today a handle is a bearer
+  token.
+- A lock on the store file for concurrent writes from two instances.
+- Expiry for cases, not only facts.
