@@ -17,6 +17,7 @@ with a name the model can see.
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import time
@@ -29,7 +30,10 @@ from project.trace import repo_root
 
 # Anchored to the repository, not to whatever directory a script runs from,
 # so the MCP server, the client and the tests all open the same file.
-DEFAULT_PATH = repo_root() / "artifacts" / "memory_store.json"
+# MEMORY_DESK_STORE overrides it, so a test can run a server on a
+# throwaway store.
+DEFAULT_PATH = Path(os.environ.get(
+    "MEMORY_DESK_STORE", repo_root() / "artifacts" / "memory_store.json"))
 
 # Retention: a fact lives 90 days from when it was written, then it is
 # purged on the next load. See DECISIONS.md, week 6.
@@ -59,6 +63,7 @@ class Fact:
     handle: str
     written_at: str
     expires_at: str = ""      # ISO time; empty only in files written before
+    owner: str = ""           # the caller that wrote it; "" before auth
 
 
 @dataclass
@@ -72,13 +77,16 @@ class MemoryStore:
 
     path: Path = DEFAULT_PATH
     facts: list[Fact] = field(default_factory=list)
-    cases: dict[str, str] = field(default_factory=dict)
+    # handle -> {"subject", "owner", "expires_at"}. A case belongs to the
+    # caller that opened it; see subject_of.
+    cases: dict[str, dict] = field(default_factory=dict)
 
     # ----------------------------------------------------------------
     # TODO 1. Writing, and the handle it returns.
     # ----------------------------------------------------------------
 
-    def write(self, subject: str, kind: str, text: str) -> str:
+    def write(self, subject: str, kind: str, text: str,
+              owner: str = "") -> str:
         """TODO 1. Append one fact and return a handle for it.
 
         Three decisions here, and all three go in DECISIONS.md with a reason.
@@ -109,7 +117,8 @@ class MemoryStore:
             subject=subject, kind=kind, text=text, handle=handle,
             written_at=now.isoformat(timespec="seconds"),
             expires_at=(now + timedelta(days=RETENTION_DAYS))
-            .isoformat(timespec="seconds")))
+            .isoformat(timespec="seconds"),
+            owner=owner))
         self.save()
         return handle
 
@@ -154,7 +163,7 @@ class MemoryStore:
     # TODO 3. Forgetting, which is not optional.
     # ----------------------------------------------------------------
 
-    def forget(self, handle: str) -> bool:
+    def forget(self, handle: str, owner: str | None = None) -> bool:
         """TODO 3. Hard delete by handle. Return whether it existed.
 
         Not optional. A store that can only be written to is not a store you
@@ -165,10 +174,19 @@ class MemoryStore:
         already copied into a running conversation's messages. Deleting the
         fact does not un-say it.
         """
+        # With an owner given, only that owner's facts and cases can be
+        # deleted; anything else looks exactly like a handle that does not
+        # exist, so a stranger learns nothing from trying. owner=None is the
+        # trusted local path (operators and tests), with no check.
+        def allowed(record_owner: str) -> bool:
+            return owner is None or record_owner == owner
+
         before = len(self.facts)
-        self.facts = [f for f in self.facts if f.handle != handle]
+        self.facts = [f for f in self.facts
+                      if not (f.handle == handle and allowed(f.owner))]
         existed = len(self.facts) < before
-        if handle in self.cases:            # a case handle can be closed too
+        case = self.cases.get(handle)
+        if case is not None and allowed(case.get("owner", "")):
             del self.cases[handle]
             existed = True
         if existed:
@@ -179,15 +197,37 @@ class MemoryStore:
     # The handle, which is block 2's subject
     # ----------------------------------------------------------------
 
-    def open_case(self, subject: str) -> str:
-        """Mint an explicit handle for a piece of ongoing state."""
+    def open_case(self, subject: str, owner: str = "") -> str:
+        """Mint an explicit handle for a piece of ongoing state.
+
+        The case records who opened it and expires like a fact does.
+        """
         handle = f"case-{secrets.token_hex(6)}"
-        self.cases[handle] = subject
+        now = _now()
+        self.cases[handle] = {
+            "subject": subject, "owner": owner,
+            "expires_at": (now + timedelta(days=RETENTION_DAYS))
+            .isoformat(timespec="seconds")}
         self.save()
         return handle
 
-    def subject_of(self, handle: str) -> str | None:
-        return self.cases.get(handle)
+    def subject_of(self, handle: str, owner: str | None = None) -> str | None:
+        """The case's subject, or None if unknown, expired, or not owner's.
+
+        The authorization check on the handle: holding a case handle is no
+        longer enough, the caller has to be the one that opened it. A case
+        that belongs to someone else answers exactly like a case that does
+        not exist. owner=None skips the check (trusted local callers only).
+        """
+        case = self.cases.get(handle)
+        if case is None:
+            return None
+        if case.get("expires_at") and case["expires_at"] <= \
+                _now().isoformat(timespec="seconds"):
+            return None
+        if owner is not None and case.get("owner") != owner:
+            return None
+        return case.get("subject")
 
     # ----------------------------------------------------------------
     # Persistence
@@ -206,13 +246,21 @@ class MemoryStore:
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
             store.facts = [Fact(**f) for f in data.get("facts", [])]
-            store.cases = data.get("cases", {})
-            # Retention is enforced on load: expired facts are dropped and
-            # the file is rewritten without them.
+            # Cases written before ownership existed were bare subjects;
+            # they get no owner, so an authenticated caller can never claim
+            # them.
+            store.cases = {h: (c if isinstance(c, dict) else
+                               {"subject": c, "owner": "", "expires_at": ""})
+                           for h, c in data.get("cases", {}).items()}
+            # Retention is enforced on load, for facts and cases alike:
+            # expired records are dropped and the file is rewritten.
             now = _now().isoformat(timespec="seconds")
             live = [f for f in store.facts
                     if not f.expires_at or f.expires_at > now]
-            if len(live) != len(store.facts):
-                store.facts = live
+            live_cases = {h: c for h, c in store.cases.items()
+                          if not c.get("expires_at") or c["expires_at"] > now}
+            if len(live) != len(store.facts) or \
+                    len(live_cases) != len(store.cases):
+                store.facts, store.cases = live, live_cases
                 store.save()
         return store

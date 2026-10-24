@@ -803,9 +803,23 @@ that never saw the first. With the handle, any instance can answer, because
 the state travels in the request: `case-ab7870a4d950` minted on :8000
 resolved to "A. Muller" on :8001.
 
-The handle is a bearer token, though. Anyone holding it can read the case.
-There is no authorization check yet. That is the homework, and week 12 will
-attack it.
+**Authorization check (added as a follow-up, `runs/05_handle_auth.txt`).**
+As first built, a handle was a bearer token: anyone holding it could read
+the case. Now every request has to carry `Authorization: Bearer <token>`.
+The server maps the token to a caller id from the `MEMORY_DESK_KEYS`
+environment variable, so no key is in the repository, and compares tokens in
+constant time. A case records the caller that opened it, and `case_subject`
+and `forget` only work for that caller. Another caller holding the same
+handle gets exactly what an unknown handle gets (an empty answer or
+`false`), so trying learns nothing. Requests without a valid token are
+refused with "unauthorized". The caller is read from the HTTP request and
+never from a tool argument, because a tool argument is written by the model,
+and week 4 showed a model can be made to write anything. 9/9 checks pass
+against a live server with two freshly generated keys.
+
+What this still does not cover: `recall` lets any authenticated caller read
+any resident's facts. The check is per case, not per resident. And a stolen
+key is as good as the caller's own. Week 12 can start there.
 
 ### 2. Conflict and retention
 
@@ -820,8 +834,10 @@ attack it.
   Expired facts are excluded from `search` and purged from the file on the
   next load. 90 days covers an open request and its follow-up; keeping a
   resident's details longer than the purpose needs is what storage
-  limitation forbids. Cases do not expire yet, which I state here rather
-  than leave unsaid.
+  limitation forbids. Cases expire the same way (added as a follow-up):
+  an expired case is purged on load and reads as unknown. Cases created
+  before ownership existed get no owner, so no authenticated caller can
+  claim them.
 
 ### 3. What k costs
 
@@ -908,7 +924,9 @@ with no text part is reported as a mismatch rather than stringified.
 ### Deferred
 
 - Building the A2A channel myself (take-home).
-- An authorization check on handles (homework): today a handle is a bearer
-  token.
 - A lock on the store file for concurrent writes from two instances.
-- Expiry for cases, not only facts.
+- Per-resident authorization for `recall` (today any authenticated caller
+  can recall any resident's facts).
+
+Done as follow-ups: the authorization check on handles, and expiry for
+cases.

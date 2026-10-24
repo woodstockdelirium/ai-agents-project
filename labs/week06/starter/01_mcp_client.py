@@ -23,8 +23,25 @@ def text_of(result) -> str:
     return str(content)
 
 
-async def call(port: int, tool: str, **args):
-    async with Client(f"http://127.0.0.1:{port}/mcp") as client:
+def connect(port: int, token: str | None = None) -> Client:
+    """A client that sends `Authorization: Bearer <token>` on every request.
+
+    The token comes from MEMORY_DESK_TOKEN unless given. Revision
+    2026-07-28: there is no session to authenticate once, so the header
+    rides on every request.
+    """
+    import os
+    from mcp.client.streamable_http import streamable_http_client
+    from mcp.shared._httpx_utils import create_mcp_http_client
+    token = os.environ.get("MEMORY_DESK_TOKEN", "") if token is None else token
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return Client(streamable_http_client(
+        f"http://127.0.0.1:{port}/mcp",
+        http_client=create_mcp_http_client(headers=headers)))
+
+
+async def call(port: int, tool: str, token: str | None = None, **args):
+    async with connect(port, token) as client:
         return await client.call_tool(tool, args)
 
 
@@ -57,7 +74,7 @@ async def main() -> int:
 
     # 1. The catalog, discovered over HTTP (revision 2026-07-28: no
     #    initialize handshake; every request carries its own context).
-    async with Client("http://127.0.0.1:8000/mcp") as client:
+    async with connect(8000) as client:
         tools = await client.list_tools()
     print("catalog from :8000")
     for tool in tools.tools:

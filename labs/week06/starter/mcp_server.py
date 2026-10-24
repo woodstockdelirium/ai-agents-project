@@ -12,6 +12,7 @@ can safely re-check.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import os
 
 from memory import MemoryStore
@@ -28,6 +29,49 @@ except ImportError as exc:             # noqa: BLE001
 
 
 app = MCPServer("memory-desk")
+
+from mcp.server.mcpserver import Context   # revision 2026-07-28, SDK 2.0.0rc1
+
+
+# --------------------------------------------------------------------------
+# Who is calling: a bearer token, checked on every request.
+# --------------------------------------------------------------------------
+#
+# Revision 2026-07-28 carries no session, so identity cannot live in the
+# transport either: every request has to say who it is, in the HTTP
+# Authorization header. The keys come from the environment, never from the
+# repository:
+#
+#   MEMORY_DESK_KEYS="<token>:helpdesk-a,<token>:helpdesk-b"
+#
+# The caller is read from the request, not from a tool argument, because a
+# tool argument is written by the model and a model can be told to write
+# anything (week 4's notice board).
+
+def _keys() -> dict[str, str]:
+    out = {}
+    for pair in os.environ.get("MEMORY_DESK_KEYS", "").split(","):
+        token, _, caller = pair.strip().partition(":")
+        if token and caller:
+            out[token] = caller
+    return out
+
+
+def caller_of(ctx: Context) -> str:
+    """The caller id for this request, or raise if there is no valid key."""
+    # SDK 2.0.0rc1: the HTTP request the transport attached (a Starlette
+    # Request) is request_context.request; stdio has none.
+    http_request = getattr(ctx.request_context, "request", None)
+    headers = getattr(http_request, "headers", None) or {}
+    auth = next((v for k, v in headers.items()
+                 if k.lower() == "authorization"), "")
+    scheme, _, token = auth.partition(" ")
+    if scheme.lower() == "bearer" and token:
+        for known, caller in _keys().items():
+            if hmac.compare_digest(token, known):   # constant time
+                return caller
+    raise PermissionError("unauthorized: send a valid "
+                          "'Authorization: Bearer <token>' header")
 
 
 # --------------------------------------------------------------------------
@@ -91,7 +135,7 @@ app = MCPServer("memory-desk")
 
 
 @app.tool()
-def remember(subject: str, kind: str, fact: str) -> str:
+def remember(subject: str, kind: str, fact: str, ctx: Context) -> str:
     """Store one fact about one resident and return its handle.
 
     Use it only for something the resident told you that will matter in a
@@ -102,11 +146,13 @@ def remember(subject: str, kind: str, fact: str) -> str:
     handle such as fact-1a2b3c4d5e6f7a8b; keep it if the fact may need to be
     deleted later. Facts expire after 90 days.
     """
-    return MemoryStore.load().write(subject, kind, fact)
+    return MemoryStore.load().write(subject, kind, fact,
+                                    owner=caller_of(ctx))
 
 
 @app.tool()
-def recall(subject: str, query: str, k: int = 3) -> list[str]:
+def recall(subject: str, query: str, ctx: Context,
+           k: int = 3) -> list[str]:
     """Return at most k remembered facts about ONE resident, best first.
 
     Use it before asking the resident for something they may have told you
@@ -116,19 +162,20 @@ def recall(subject: str, query: str, k: int = 3) -> list[str]:
     remembered: ask the resident, and never guess. Keep k at 3 unless you
     need more; every fact costs tokens.
     """
+    caller_of(ctx)                     # any authenticated caller
     return MemoryStore.load().search(subject, query, k=max(1, min(k, 10)))
 
 
 @app.tool()
-def forget(handle: str) -> bool:
+def forget(handle: str, ctx: Context) -> bool:
     """Permanently delete the fact or case with this handle.
 
     Use it when a resident asks for something to be deleted, or a fact is
     known to be wrong. It returns true if something was deleted and false if
-    the handle did not exist. It cannot remove what was already said in the
-    current conversation.
+    the handle did not exist or belongs to another caller. It cannot remove
+    what was already said in the current conversation.
     """
-    return MemoryStore.load().forget(handle)
+    return MemoryStore.load().forget(handle, owner=caller_of(ctx))
 
 
 # TODO 5. open_case(subject) -> handle, and case_subject(handle) -> subject.
@@ -142,7 +189,7 @@ def forget(handle: str) -> bool:
 
 
 @app.tool()
-def open_case(subject: str) -> str:
+def open_case(subject: str, ctx: Context) -> str:
     """Open a case for one resident and return its handle.
 
     Revision 2026-07-28 has no session: the server does not remember who
@@ -150,22 +197,26 @@ def open_case(subject: str) -> str:
     the state. Pass it to case_subject, and to every later call about this
     case, as an ordinary argument.
     """
-    return MemoryStore.load().open_case(subject)
+    return MemoryStore.load().open_case(subject, owner=caller_of(ctx))
 
 
 @app.tool()
-def case_subject(handle: str) -> str:
+def case_subject(handle: str, ctx: Context) -> str:
     """Return the resident a case handle belongs to.
 
-    Returns an empty string if the handle is unknown or was closed; do not
+    Only the caller that opened the case can read it. Returns an empty
+    string if the handle is unknown, expired, closed, or not yours; do not
     guess a resident in that case, open a new case instead.
     """
-    return MemoryStore.load().subject_of(handle) or ""
+    return MemoryStore.load().subject_of(handle, owner=caller_of(ctx)) or ""
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     print(f"MCP revision 2026-07-28, streamable HTTP, stateless")
+    if not _keys():
+        print("warning: MEMORY_DESK_KEYS is empty, so every call will be "
+              "refused as unauthorized")
     print(f"http://127.0.0.1:{port}/mcp")
     # stateless_http=True is the 2026-07-28 core: no initialize handshake,
     # no Mcp-Session-Id, every request self-describing. Leaving it off puts

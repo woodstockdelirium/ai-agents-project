@@ -1,0 +1,21 @@
+$ python labs/week06/starter/05_handle_auth.py   (2026-12-09, mcp 2.0.0rc1, keys generated per run)
+A opens a case -> case-b708c22d84b0
+A reads it      -> 'A. Muller'
+B reads it      -> ''
+no token        -> ERROR Error executing tool case_subject: unauthorized: send a valid 'Authori
+a wrong token   -> ERROR Error executing tool case_subject: unauthorized: send a valid 'Authori
+B forgets it    -> 'false'
+A forgets it    -> 'true', then reads -> ''
+
+store with an expired case and a pre-auth case, after load: ['case-legacy000']
+a new case expires in 90 days
+
+  [PASS] the owner can read its case
+  [PASS] another caller holding the handle gets nothing
+  [PASS] no token is refused
+  [PASS] a wrong token is refused
+  [PASS] another caller cannot close the case
+  [PASS] the owner can close the case
+  [PASS] an expired case is purged on load
+  [PASS] a pre-auth case cannot be read by an authenticated caller
+  [PASS] a new case gets a 90-day expiry
