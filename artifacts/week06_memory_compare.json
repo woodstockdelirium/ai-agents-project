@@ -1,0 +1,82 @@
+{
+  "model": "qwen3:4b-instruct",
+  "runs": 3,
+  "summary": {
+    "off": {
+      "turns": 3.0,
+      "requests": 3.0,
+      "tokens": 554.3333333333334,
+      "seconds": 26.366666666666664,
+      "finished": 0
+    },
+    "on": {
+      "turns": 1.0,
+      "requests": 2.0,
+      "tokens": 663.0,
+      "seconds": 16.099999999999998,
+      "finished": 3
+    }
+  },
+  "rows": [
+    {
+      "memory": false,
+      "run": 1,
+      "finished": false,
+      "turns": 3,
+      "requests": 3,
+      "tokens": 612,
+      "seconds": 41.7,
+      "answer": "I appreciate your response, but I cannot store or verify personal details without your full address. Could you please provide your full address as listed on your waste form? This is required for accurate record-keeping."
+    },
+    {
+      "memory": true,
+      "run": 1,
+      "finished": true,
+      "turns": 1,
+      "requests": 2,
+      "tokens": 661,
+      "seconds": 21.3,
+      "answer": "You have a 240-litre waste bin, collected fortnightly."
+    },
+    {
+      "memory": false,
+      "run": 2,
+      "finished": false,
+      "turns": 3,
+      "requests": 3,
+      "tokens": 531,
+      "seconds": 16.5,
+      "answer": "Thank you. For record-keeping, could you please confirm your full name and address? This ensures the accuracy of your waste collection details in the system."
+    },
+    {
+      "memory": true,
+      "run": 2,
+      "finished": true,
+      "turns": 1,
+      "requests": 2,
+      "tokens": 664,
+      "seconds": 10.8,
+      "answer": "You have a 240-litre waste bin, collected every fortnight."
+    },
+    {
+      "memory": false,
+      "run": 3,
+      "finished": false,
+      "turns": 3,
+      "requests": 3,
+      "tokens": 520,
+      "seconds": 20.9,
+      "answer": "Thank you for the confirmation. Could you please verify your full name and address so I can ensure this information is correctly recorded for your property?"
+    },
+    {
+      "memory": true,
+      "run": 3,
+      "finished": true,
+      "turns": 1,
+      "requests": 2,
+      "tokens": 664,
+      "seconds": 16.2,
+      "answer": "You have a 240-litre waste bin, collected every fortnight."
+    }
+  ]
+}
