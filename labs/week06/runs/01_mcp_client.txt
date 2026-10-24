@@ -1,0 +1,17 @@
+catalog from :8000
+  remember      Store one fact about one resident and return its handle.
+  recall        Return at most k remembered facts about ONE resident, best first.
+  forget        Permanently delete the fact or case with this handle.
+  open_case     Open a case for one resident and return its handle.
+  case_subject  Return the resident a case handle belongs to.
+
+store before: absent
+open_case on :8000 -> case-ab7870a4d950
+remember on :8000 -> fact-a3f19509849f3a3c
+store after:  346 bytes
+
+case_subject(case-ab7870a4d950) on :8001 -> 'A. Muller'
+recall on :8001 -> [2026-12-09] waste: 240 litre bin, collected fortnightly
+
+This worked across two instances, and it would have worked under the old session protocol too:
+each call opened its own connection and the state is a shared file. 02_stateless.py is the test that can fail.

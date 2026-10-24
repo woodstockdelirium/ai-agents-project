@@ -1,0 +1,16 @@
+$ python labs/week06/starter/02_stateless.py   (2026-12-09, mcp 2.0.0rc1)
+StreamableHTTP session manager started
+StreamableHTTP session manager started
+
+server mode               status                      Mcp-Session-Id  answered
+------------------------------------------------------------------------------
+stateless_http=True          200                                None      True
+stateless_http=False         400    04eb3c5b40ef446a99c825e37b105584     False
+
+  stateless body: event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"tools":[{"description":"Read back everything attached
+  session   body: {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Bad Request: Missing session ID"}}
+
+  [PASS] stateless server answers the self-describing request (200, tools)
+  [PASS] stateless server issues no Mcp-Session-Id
+  [PASS] the identical request is refused in session mode (4xx, no tools)

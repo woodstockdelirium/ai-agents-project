@@ -56,7 +56,21 @@ def serve(port: int, stateless: bool) -> None:
 # to carry its own protocolVersion, clientInfo, and capabilities, because
 # under this revision there is no handshake that established them earlier.
 # Look at the specification for the exact field names before you guess.
-SELF_DESCRIBING = {}   # TODO 7a
+# Revision 2026-07-28: protocol version, client identity and capabilities
+# travel in params._meta on every request (mcp_2026-07-28_quickref.md).
+SELF_DESCRIBING = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list",
+    "params": {
+        "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+                "name": "week06-wire-probe", "version": "1.0"},
+            "io.modelcontextprotocol/clientCapabilities": {},
+        },
+    },
+}
 
 
 def raw_post(port: int, body: dict) -> tuple[int, dict[str, str], str]:
@@ -117,7 +131,16 @@ def main() -> int:
     # session mode. If your third check passes in both modes, you have
     # rebuilt the broken version.
     stateless, session = rows
-    checks = {}   # TODO 7b
+    checks = {
+        "stateless server answers the self-describing request (200, tools)":
+            stateless["status"] == 200 and stateless["answered"],
+        "stateless server issues no Mcp-Session-Id":
+            stateless["session_id"] is None,
+        # The one that matters: it fails if statelessness is switched off,
+        # because then BOTH servers would answer.
+        "the identical request is refused in session mode (4xx, no tools)":
+            400 <= session["status"] < 500 and not session["answered"],
+    }
     print()
     for name, passed in checks.items():
         print(f"  [{'PASS' if passed else 'FAIL'}] {name}")

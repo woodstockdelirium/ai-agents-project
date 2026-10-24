@@ -1,0 +1,36 @@
+INFO:     Started server process [11688]
+INFO:     Waiting for application startup.
+StreamableHTTP session manager started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+MCP revision 2026-07-28, streamable HTTP, stateless
+http://127.0.0.1:8000/mcp
+INFO:     127.0.0.1:63935 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63935 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63936 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63936 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63936 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63937 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63937 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63937 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63940 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63940 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63940 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63941 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63941 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63941 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63944 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63944 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63944 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64031 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64031 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64031 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64058 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64058 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64058 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64088 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64088 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64088 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64096 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64096 - "POST /mcp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64096 - "POST /mcp HTTP/1.1" 200 OK

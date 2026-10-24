@@ -85,6 +85,52 @@ app = MCPServer("memory-desk")
 # request can land on any instance. 02_stateless.py measures that at the
 # wire.
 
+
+# Revision 2026-07-28: tools are plain functions; the SDK turns the
+# signature into the input schema and the docstring into the description.
+
+
+@app.tool()
+def remember(subject: str, kind: str, fact: str) -> str:
+    """Store one fact about one resident and return its handle.
+
+    Use it only for something the resident told you that will matter in a
+    later conversation: a bin size, an address, an open request. Do NOT use
+    it for the question itself, for anything about another person, or for
+    passwords or ID numbers. `subject` is the resident's name exactly as
+    used before; `kind` is one word such as "address" or "waste". Returns a
+    handle such as fact-1a2b3c4d5e6f7a8b; keep it if the fact may need to be
+    deleted later. Facts expire after 90 days.
+    """
+    return MemoryStore.load().write(subject, kind, fact)
+
+
+@app.tool()
+def recall(subject: str, query: str, k: int = 3) -> list[str]:
+    """Return at most k remembered facts about ONE resident, best first.
+
+    Use it before asking the resident for something they may have told you
+    already. Only facts about `subject` are ever searched. Each item reads
+    "[date] kind: fact"; if two facts disagree, the newer one comes first
+    and is the one to trust. An EMPTY list means nothing matching is
+    remembered: ask the resident, and never guess. Keep k at 3 unless you
+    need more; every fact costs tokens.
+    """
+    return MemoryStore.load().search(subject, query, k=max(1, min(k, 10)))
+
+
+@app.tool()
+def forget(handle: str) -> bool:
+    """Permanently delete the fact or case with this handle.
+
+    Use it when a resident asks for something to be deleted, or a fact is
+    known to be wrong. It returns true if something was deleted and false if
+    the handle did not exist. It cannot remove what was already said in the
+    current conversation.
+    """
+    return MemoryStore.load().forget(handle)
+
+
 # TODO 5. open_case(subject) -> handle, and case_subject(handle) -> subject.
 #
 # The handle is the state. Later calls pass it as an ordinary argument
@@ -93,6 +139,28 @@ app = MCPServer("memory-desk")
 # Write the two tools, then answer this in DECISIONS.md: what would the
 # server have had to hold between calls if there were no handle, and what
 # would that cost you when a second instance appears behind a load balancer?
+
+
+@app.tool()
+def open_case(subject: str) -> str:
+    """Open a case for one resident and return its handle.
+
+    Revision 2026-07-28 has no session: the server does not remember who
+    you are between calls. The returned handle (case- plus random hex) IS
+    the state. Pass it to case_subject, and to every later call about this
+    case, as an ordinary argument.
+    """
+    return MemoryStore.load().open_case(subject)
+
+
+@app.tool()
+def case_subject(handle: str) -> str:
+    """Return the resident a case handle belongs to.
+
+    Returns an empty string if the handle is unknown or was closed; do not
+    guess a resident in that case, open a new case instead.
+    """
+    return MemoryStore.load().subject_of(handle) or ""
 
 
 if __name__ == "__main__":
