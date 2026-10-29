@@ -30,6 +30,11 @@ class Chunk:
     def key(self) -> tuple[str, str]:
         return (self.doc_id, self.section)
 
+    @property
+    def section_key(self) -> str:
+        """The form the gold set names sections in (goldset.resolve uses it)."""
+        return f"{self.doc_id}::{self.section}"
+
 
 def chunk_sections(sections: list[Section], size: int = 600,
                    overlap: int = 80) -> list[Chunk]:
@@ -52,7 +57,36 @@ def chunk_sections(sections: list[Section], size: int = 600,
     drop text between chunks or repeat almost all of it, and both look fine
     until a number goes missing from the middle of a section.
     """
-    raise NotImplementedError("TODO 1: chunk, keeping doc_id and section")
+    if not 0 <= overlap < size:
+        raise ValueError(f"need 0 <= overlap < size, got {overlap}, {size}")
+    stride = size - overlap
+    chunks: list[Chunk] = []
+    for sec in sections:
+        # The heading travels with every chunk of its section: it is often
+        # the only place the topic word appears.
+        head = f"{sec.title} - {sec.section}\n"
+        body = " ".join(sec.text.split())          # one line, single spaces
+        start, n = 0, 0
+        while True:
+            end = min(start + size, len(body))
+            # Do not cut a word in half: back off to the last space, unless
+            # that would make the chunk shorter than the stride.
+            if end < len(body):
+                cut = body.rfind(" ", start + stride, end)
+                end = cut if cut > start else end
+            piece = body[start:end].strip()
+            if piece:
+                chunks.append(Chunk(
+                    chunk_id=f"{sec.doc_id}::{sec.section}::{n}",
+                    doc_id=sec.doc_id, section=sec.section,
+                    text=head + piece))
+                n += 1
+            if end >= len(body):
+                break
+            # The next chunk starts `overlap` characters before this one
+            # ended, so the stride is size - overlap, not size.
+            start = max(end - overlap, start + 1)
+    return chunks
 
 
 def load_chunks(size: int = 600, overlap: int = 80) -> list[Chunk]:
