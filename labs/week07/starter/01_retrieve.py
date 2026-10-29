@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+import time
 from pathlib import Path
 
 from chunking import load_chunks
 from goldset import GOLD
 from metrics import score
-from retrieval import DenseIndex, keyword_search
+from retrieval import EMBED_MODEL, DenseIndex, keyword_search
 
 from project.contracts import GoldCase, GoldSet
 from project.fixtures import find_fixture, load_or_reference
@@ -24,12 +26,21 @@ from project.trace import write_json
 
 LAB = "week07_rag_pipeline"
 K = 5
+RUN_META: dict = {}
 
 
 def run_live(size: int = 600, overlap: int = 80) -> list[dict]:
     chunks = load_chunks(size=size, overlap=overlap)
-    index = DenseIndex(chunks, name=f"s{size}")
-    print(f"{len(chunks)} chunks, {index.dim} dimensions\n")
+    t0 = time.perf_counter()
+    index = DenseIndex(chunks, name=f"s{size}-o{overlap}")
+    build_s = time.perf_counter() - t0
+    RUN_META.update({"chunks": len(chunks), "dim": index.dim,
+                     "size": size, "overlap": overlap,
+                     "embed_model": EMBED_MODEL,
+                     "index_seconds": round(build_s, 2),
+                     "embed_seconds": round(index.embed_seconds, 2)})
+    print(f"{len(chunks)} chunks, {index.dim} dimensions, full index built "
+          f"in {build_s:.1f}s (embedding {index.embed_seconds:.1f}s)\n")
 
     rows = []
     for question in GOLD:
@@ -48,6 +59,7 @@ def run_live(size: int = 600, overlap: int = 80) -> list[dict]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true")
     ap.add_argument("--size", type=int, default=600)
@@ -86,7 +98,14 @@ def main() -> int:
           f", keyword beats dense on "
           f"{sum(1 for r in found if r['keyword_rank'] and r['keyword_rank'] < r['dense_rank'])}")
 
-    write_json("artifacts/week07_retrieval.json", {"k": K, "rows": rows})
+    name = "week07_retrieval" + ("_replay" if args.replay else
+                                 ("" if (args.size, args.overlap) == (600, 80)
+                                  else f"_s{args.size}_o{args.overlap}"))
+    write_json(f"artifacts/{name}.json",
+               {"k": K, "source": "replay" if args.replay else "live",
+                "meta": RUN_META, "rows": rows})
+    if args.replay or (args.size, args.overlap) != (600, 80):
+        return 0       # the gold set grows from the main configuration only
 
     # TODO 4. Read the table and answer three questions in DECISIONS.md.
     #   a. Ten of eleven questions rank the gold chunk first. Is that
