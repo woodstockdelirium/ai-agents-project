@@ -930,3 +930,130 @@ with no text part is reported as a mismatch rather than stringified.
 
 Done as follow-ups: the authorization check on handles, and expiry for
 cases.
+
+## Week 7
+
+**Run conditions.** embedding model: `nomic-embed-text:latest` |
+dimensionality: 768 | chunk size: 600 characters | overlap: 80 | k: 5 |
+store: Chroma 1.5.9, in memory, cosine | served locally (Ollama), CPU only |
+date: 2026-12-09 | table from: my own index (live). Raw output is in
+`labs/week07/runs/`, and rows in `artifacts/week07_retrieval*.json`.
+
+### 1. The chunker
+
+Size 600, overlap 80 (stride 520), snapped to a word boundary, with the
+section heading prepended to every chunk. The reason: the median section is
+592 characters (p25 398, p75 806, max 1,222 across 56 sections), so at 600
+about half the sections fit in one chunk and the rest split into two or
+three. The 80-character overlap carries a sentence that straddles a boundary
+into both chunks. Every chunk keeps its `doc_id` and section, so the gold
+set, which names sections, scores any chunk size.
+
+### 2. The index
+
+84 chunks, 768 dimensions, **40.7 s** for one full indexing run (37.6 s of
+it embedding, in batches of 32). This is the CPU: the course's recording
+reports under two seconds on an M4.
+
+### 3. The table
+
+Dense rank and keyword rank of the first gold chunk; recall@5 is dense,
+counted over sections.
+
+| qid | dense rank | keyword rank | recall@5 | tags |
+|---|---|---|---|---|
+| Q01 | 1 | 3 | 1.00 | distractor, superseded |
+| Q02 | 1 | 1 | 1.00 | rare-token |
+| Q03 | 1 | 1 | 1.00 | easy |
+| Q04 | 1 | 1 | 1.00 | vocabulary |
+| Q05 | **11** | **15** | **0.00** | multi-document |
+| Q06 | 1 | 2 | 1.00 | negation |
+| Q07 | 1 | 1 | 1.00 | easy |
+| Q08 | 1 | 1 | 1.00 | numeric |
+| Q09 | 1 | 1 | 1.00 | distractor |
+| Q10 | 1 | 1 | 1.00 | easy |
+| Q11 | 1 | **33** | 1.00 | easy |
+| Q12 | unanswerable | – | – | unanswerable |
+
+Dense beats keyword on 4 questions, and keyword never beats dense. It beats
+it by the most on **Q11** ("By when must I declare my dog?"). "Declare" and
+"commune" appear all over the arrival-declaration document, so term overlap
+drowns in it, and the dog-tax section is 33rd. The embedding connects
+"declare my dog" to "dog tax" by meaning, without the words having to match.
+
+Q12, the unanswerable question, still gets five chunks back, because a
+vector store always returns k results. Retrieval alone cannot say "I do not
+know". That has to be decided after retrieval.
+
+### 4. Good pipeline, or easy task?
+
+**Easy task.** Ten of eleven questions at rank 1 on a 84-chunk corpus,
+where most questions name their topic in the document's own words, says the
+questions are easy to retrieve for, not that this pipeline is good. The one
+question that is hard is the one it fails.
+
+### 5. The question that fails on both
+
+Question: **Q05**, "I have just moved to Remerbaach and I own a car. What do
+I have to do at the commune?" Dense rank 11, keyword rank 15, recall@5 0.
+
+Why it fails: the question is **compositional**. Its answer is two facts in
+two documents, the arrival deadline and the vignette application, and it
+names neither: no "deadline", no "vignette", no "parking". "Own a car" is the
+only link to the second document. All five retrieved chunks come from the
+arrival and transport documents, and not even from the arrival "Deadline"
+section. Asked separately, each half finds its gold section at rank 1–2
+("…declare my arrival?" → `RB-ARRIVEE::Deadline` first; "…parking vignette
+for my car?" → `RB-VIGNETTE::How to apply` second).
+
+Would any chunk size fix it? **No.** Measured at 300, 600 and 1,200
+characters, Q05's dense rank is 9, 11 and 12, with recall@5 0 every time.
+No chunk can contain sections of two different documents, so no size brings
+both into the top 5. What would fix it is changing the query, not the chunks:
+decompose it into sub-questions, or require diversity across documents in
+the top k.
+
+### 6. The gold-set correction
+
+The note said: "The query carries the string RB-1140b. Rare, exact, and
+semantically empty, so dense retrieval is the wrong tool for it and keyword
+search is the right one."
+
+My measurement said: dense ranks the gold section **first**. Keyword search
+also ranks it first, with my tokenizer keeping `RB-1140b` whole and also
+with it split at the hyphen; the course's reference keyword search ranked it
+twelfth. So the token is not semantically empty to the embedder, and whether
+keyword wins depends on its tokenizer, not on the token being rare.
+
+The corrected note (now in `goldset.py`, Q02): dense ranks the gold section
+first. The real hazard is the superseded `RB-VIGNETTE-2024` page, whose
+near-identical `RB-1140a` ranks **second** on dense. A retriever can be right
+at rank 1 and still hand the generator an out-of-date form.
+
+What it cost to find this: one table I was producing anyway, plus a
+one-minute check with a hyphen-splitting tokenizer. Not finding it would
+have left a "keyword beats dense on rare tokens" rule in the gold set, which
+a later week would have used to choose a retriever.
+
+### The gold set
+
+`artifacts/goldset.json` now holds 58 cases: 12 retrieval questions added,
+tagged `task:retrieval` with their own tags. Q12 is `must_refuse`.
+
+### What this measurement still cannot tell me
+
+Whether the generator uses the right chunk. Every number above stops at
+retrieval: rank 1 says the gold section was handed over, not that the
+answer quotes the current vignette fee rather than the 2024 one sitting at
+rank 2.
+
+### Deferred
+
+- Wiring the retriever into `MemoryStore.search` (the "Wire it in" step).
+  The `app/` package the brief targets (`app/memory.py`, `python -m
+  app.run`) ships with the week 8 skeleton and is not in this repository
+  yet, so I kept the retriever in `labs/week07/starter/` and will put it
+  behind `search` when `app/` arrives, keeping the signature unchanged. The
+  week 6 store's `search` is still keyword overlap.
+- Query decomposition for compositional questions like Q05: identified as
+  the fix, not built.
