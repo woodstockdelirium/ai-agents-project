@@ -1,0 +1,30 @@
+{
+  "thread": "adhoc-d9dd696921-b4d244",
+  "verdict": "edit",
+  "by": "cli",
+  "submitted": true,
+  "arguments": {
+    "category": "access",
+    "urgency": "urgent",
+    "due_date": null,
+    "quote": "The badge reader at the town hall is broken."
+  },
+  "payload": {
+    "action": "submit_case",
+    "case_id": "adhoc-d9dd696921",
+    "arguments": {
+      "category": "access",
+      "urgency": "standard",
+      "due_date": null,
+      "quote": "The badge reader at the town hall is broken."
+    },
+    "evidence": [
+      "The badge reader at the town hall is broken.",
+      "Civil status certificates - What the office issues\nThe civil status office issues birth certificates, marriage certificates, death certificates, and certificates of civil partnership, for events registered in Remerbaach. Events registered in another commune must be requested from that commune, and the office cannot obtain them on a resident's behalf. The office also issues certificates of life, certificates of residence, and legalisations of signature. A legalisation confirms that a signature was made in the presence of the officer and says nothing about the content of the document, a distinction that causes regular misunderstandings at the",
+      "Building permit - Processing time\nThe college of the mayor and aldermen decides within three months of a complete file. The period is suspended while additional documents are awaited, and it restarts in full rather than continuing where it stopped. A decision may be appealed within forty days. An applicant who has received no decision after three months and no request for documents may write to ask for confirmation that the file is complete. Silence is not an authorisation, and starting work without a decision is the most expensive mistake in this document.",
+      "Civil status certificates - Fees\nquently pay for a certificate they could have obtained free, and the office will refund the fee on the same day if the mistake is noticed."
+    ],
+    "degraded": false,
+    "missing": []
+  }
+}

@@ -1,0 +1,12 @@
+
+$ python -m app.run --unattended --route request "The badge reader at the town hall is broken."
+   0 ok       retrieval memory.search                54380.0 ms   hits 3
+   1 ok       check     route.forced                     0.0 ms
+   2 ok       model     extractor.extract            13529.9 ms
+   3 ok       approval  graph.request_approval           0.0 ms
+
+Not submitted: the approval gate answered timeout (timeout default (unattended run, nobody to ask)).
+
+outcome  blocked
+case     adhoc-d9dd696921   week 8   model qwen3:4b-instruct
+trace    058da9a49a73, appended to artifacts/traces.jsonl

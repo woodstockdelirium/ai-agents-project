@@ -55,12 +55,24 @@ HELP_DESK = "Please telephone the help desk on 4796-2222."
 # its week 3 specialist prompt. Yours to change.
 AGENT_ROUTES = ("info",)
 
-# One policy per step, chosen in advance by consequence. The stub retry
-# module ignores them; week 8's honors them.
-SEARCH_POLICY = retry.StepPolicy(attempts=3, max_elapsed=3.0,
-                                 on_exhausted="degrade")
-AGENT_POLICY = retry.StepPolicy(attempts=2, max_elapsed=60.0,
-                                on_exhausted="degrade")
+# One policy per step, chosen in advance by consequence (DECISIONS.md, week
+# 8). Week 8's retry module honors them.
+#
+# memory.search: read-only and cheap to repeat, and the answer is still
+#   useful without it, so retry three times, then DEGRADE (answer without
+#   memory, and record "memory" as missing). max_elapsed caps the waiting
+#   between attempts; the first call legitimately takes ~50 s on this CPU
+#   because it builds the index, which no cap interrupts.
+# agent.run_task: one retry only, because a run is about a minute on this
+#   CPU and a second full failure means the endpoint is down, not having a
+#   moment. Then DEGRADE: the resident gets the help desk number, not a
+#   guess.
+# The irreversible step, submitting a case, is never retried: it goes
+#   through the approval gate, which ESCALATES to a person.
+SEARCH_POLICY = retry.StepPolicy(attempts=3, base_delay=0.5, jitter=True,
+                                 max_elapsed=10.0, on_exhausted="degrade")
+AGENT_POLICY = retry.StepPolicy(attempts=2, base_delay=2.0, jitter=True,
+                                max_elapsed=240.0, on_exhausted="degrade")
 
 
 @dataclass
