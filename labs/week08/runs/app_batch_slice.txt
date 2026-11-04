@@ -1,0 +1,7 @@
+$ python -m app.run --batch --goldset labs/week08/runs/batch_slice_goldset.json   (2026-12-09, unattended)
+gold set: 6 cases, labs/week08/runs/batch_slice_goldset.json, run 1 time(s), unattended
+
+blocked 1  ok 5
+stubs: vision, checks
+6 traces appended to artifacts/traces.jsonl
+EXIT 0
