@@ -141,6 +141,30 @@ class MemoryStore:
         Then answer, at the checkpoint: what does k cost you in tokens per
         call, and what happens when the store holds four hundred facts?
         """
+        # Week 7: the body is replaced, the signature is not.
+        #
+        # 1. This resident's own remembered facts come first, scoped to the
+        #    subject before anything is scored (the week 6 boundary).
+        # 2. The rest of k is filled from the commune corpus by dense
+        #    retrieval, with the configuration week 7 chose: nomic-embed-text,
+        #    600-character chunks, 80 overlap (DECISIONS.md, week 7).
+        #
+        # Facts first, because a fact the resident told us outranks a
+        # general page about the same topic, and corpus chunks are the same
+        # for everybody, so they carry no subject boundary.
+        facts = self._facts(subject, query, k)
+        if len(facts) >= k:
+            return facts[:k]
+        from .chunking import load_chunks
+        from .retrieval import DenseIndex
+        if not hasattr(MemoryStore, "_index"):
+            MemoryStore._index = DenseIndex(load_chunks(600, 80),
+                                            name="app-s600-o80")
+        chunks = MemoryStore._index.search(query, k=k - len(facts))
+        return facts + [c.text for c in chunks]
+
+    def _facts(self, subject: str, query: str, k: int) -> list[str]:
+        """Week 6's keyword search over one subject's live facts."""
         # 1. The boundary: only this subject's live facts are ever scored.
         now = _now().isoformat(timespec="seconds")
         mine = [f for f in self.facts if f.subject == subject
