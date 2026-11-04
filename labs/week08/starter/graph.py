@@ -7,15 +7,20 @@ confidence.
 
 from __future__ import annotations
 
+import os
 from typing import Annotated, TypedDict
 
-from faults import ContractDrift, FaultPlan
+from faults import ContractDrift, FaultPlan, ServerError
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from retry import StepPolicy, call_with_policy
 
 import tools
+
+from project.trace import repo_root
+
+SIDE_EFFECT_LOG = repo_root() / "artifacts" / "week08_side_effect.log"
 
 
 def append(a: list, b: list) -> list:
@@ -50,7 +55,32 @@ def validate_fee(value) -> None:
     the success path. If you have no validation, a renamed field flows all
     the way to the answer and the run reports success.
     """
-    raise NotImplementedError("TODO 4: validate the fee contract")
+    # Not a dict at all ("<html>502 Bad Gateway</html>"): the upstream is
+    # broken, which is transient, so it is reported as a server error and
+    # the ladder may retry it.
+    if not isinstance(value, dict):
+        raise ServerError(f"malformed fee response: {str(value)[:40]!r}")
+    # {} is the tool saying it has no fee for this topic. Not drift, and not
+    # an error: price() records it as missing.
+    if not value:
+        return
+    # A dict of the wrong shape is drift: the call succeeded and the
+    # contract did not hold. Not retryable (retry.is_retryable).
+    fee = value.get("fee_eur")
+    if not isinstance(fee, (int, float)) or isinstance(fee, bool) or fee < 0:
+        raise ContractDrift(f"fee contract broken: expected numeric fee_eur, "
+                            f"got keys {sorted(value)}")
+    if not isinstance(value.get("period"), str):
+        raise ContractDrift(f"fee contract broken: no period in "
+                            f"{sorted(value)}")
+
+
+def validate_passages(value) -> None:
+    """Search must return a list of strings. Anything else is a broken
+    upstream (an HTML error page is not a passage), so it is retryable."""
+    if not isinstance(value, list) or not all(isinstance(v, str)
+                                              for v in value):
+        raise ServerError(f"malformed search response: {str(value)[:40]!r}")
 
 
 # --------------------------------------------------------------------------
@@ -73,7 +103,26 @@ def gather(state: CaseState, plan: FaultPlan) -> dict:
     Record what is absent in `missing` so `draft` can say it out loud, and
     append to `events` so the checkpoint has something to count.
     """
-    raise NotImplementedError("TODO 3a: gather with a policy")
+    topic = state["topic"]
+    res = call_with_policy(tools.search, plan, topic, policy=SEARCH_POLICY,
+                           fallback=tools.keyword_fallback,
+                           validate=validate_passages)
+    events = [f"search:{res.outcome}:x{res.tries}"]
+    if not res.ok:
+        return {"passages": [], "degraded": True,
+                "missing": ["the handbook passage (search is unavailable)"],
+                "events": events}
+    if not res.value:
+        # Empty is the tool saying the handbook does not cover this. It is
+        # recorded as missing, never treated as an answer from nothing.
+        return {"passages": [], "degraded": True,
+                "missing": [f"a handbook passage about {topic} (the "
+                            f"handbook does not cover it)"],
+                "events": events + ["search:empty"]}
+    out = {"passages": list(res.value), "events": events}
+    if res.used_fallback:
+        out["events"] = events + ["search:used-cached-fallback"]
+    return out
 
 
 def price(state: CaseState, plan: FaultPlan) -> dict:
@@ -82,7 +131,21 @@ def price(state: CaseState, plan: FaultPlan) -> dict:
     This is the step contract drift hits. Without a validator the renamed
     field flows into the answer and the run reports success.
     """
-    raise NotImplementedError("TODO 3b: price with validation")
+    res = call_with_policy(tools.fees, plan, state["topic"],
+                           policy=FEES_POLICY, validate=validate_fee)
+    events = [f"fees:{res.outcome}:x{res.tries}"]
+    drift = any(a.error and a.error.startswith("ContractDrift")
+                for a in res.attempts)
+    if not res.ok:
+        why = ("the fee (the fee service changed its format)" if drift
+               else "the fee (the fee service is unavailable)")
+        return {"fee": {}, "degraded": True, "missing": [why],
+                "events": events + (["fees:contract-drift"] if drift else [])}
+    if not res.value:
+        return {"fee": {}, "degraded": True,
+                "missing": ["the fee (none is listed for this topic)"],
+                "events": events + ["fees:empty"]}
+    return {"fee": dict(res.value), "events": events}
 
 
 def draft(state: CaseState) -> dict:
@@ -95,8 +158,27 @@ def draft(state: CaseState) -> dict:
     A degrade path that returns an empty string is technically graceful and
     completely useless.
     """
-    raise NotImplementedError(
-        "TODO 5: assemble the answer and name what is missing")
+    parts = []
+    if state.get("passages"):
+        parts.append(" ".join(state["passages"]))
+    fee = state.get("fee") or {}
+    if fee:
+        parts.append(f"The fee is {fee['fee_eur']:.2f} EUR per "
+                     f"{fee['period']}.")
+    if any("(cached)" in p for p in state.get("passages", [])):
+        parts.append("This comes from a cached copy of the handbook.")
+    missing = sorted(set(state.get("missing", [])))
+    # The goal predicate: a complete answer has a passage AND a fee. Short of
+    # that, the answer says what is missing in the text the resident reads.
+    if missing:
+        parts.append("Not available right now: " + "; ".join(missing)
+                     + ". Please telephone the help desk on 4796-2222 to "
+                       "confirm.")
+    if not parts:
+        parts.append("I could not find anything about this. Please "
+                     "telephone the help desk on 4796-2222.")
+    return {"draft": " ".join(parts), "degraded": bool(missing),
+            "events": ["draft:" + ("partial" if missing else "complete")]}
 
 
 def submit(state: CaseState) -> dict:
@@ -110,6 +192,16 @@ def submit(state: CaseState) -> dict:
     outside world is not. A write above this line happens twice and appears
     once. `02_gate.py` demonstrates it.
     """
+    # DEMONSTRATION ONLY, off unless W08_SIDE_EFFECT=1: a deliberate write
+    # above the interrupt, to count how often it really happens (in the log
+    # file) against how often the recorded state shows it. Breaks the rule
+    # "above an interrupt, read only" on purpose.
+    above: list[str] = []
+    if os.environ.get("W08_SIDE_EFFECT") == "1":
+        with SIDE_EFFECT_LOG.open("a", encoding="utf-8") as log:
+            log.write(f"{state['case_id']} prepared above the interrupt\n")
+        above = [f"PREPARED {state['case_id']} (above the interrupt)"]
+
     decision = interrupt({
         "action": "submit_case",
         "case_id": state["case_id"],
@@ -125,15 +217,17 @@ def submit(state: CaseState) -> dict:
     verdict = decision.get("verdict")
     if verdict == "approve":
         return {"submitted": True, "decision": "approve",
-                "side_effects": [f"SUBMITTED {state['case_id']}"],
+                "side_effects": above + [f"SUBMITTED {state['case_id']}"],
                 "events": [f"gate:approve:{decision.get('by', '?')}"]}
     if verdict == "edit":
         edited = decision.get("arguments", {})
         return {"submitted": True, "decision": "edit",
                 "fee": edited.get("fee", state.get("fee", {})),
-                "side_effects": [f"SUBMITTED {state['case_id']} (edited)"],
+                "side_effects": above + [
+                    f"SUBMITTED {state['case_id']} (edited)"],
                 "events": [f"gate:edit:{decision.get('by', '?')}"]}
     return {"submitted": False, "decision": verdict or "reject",
+            "side_effects": above,
             "events": [f"gate:{verdict or 'reject'}:"
                        f"{decision.get('by', '?')}"]}
 

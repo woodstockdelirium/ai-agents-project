@@ -31,3 +31,6 @@ Thumbs.db
 # Week 6 memory store: resident data, kept out of git history so that
 # forget() actually removes it (see DECISIONS.md, week 6)
 artifacts/memory_store*.json
+
+# Week 8 LangGraph checkpoints: binary run state, recreated by 02_gate.py
+artifacts/*.sqlite

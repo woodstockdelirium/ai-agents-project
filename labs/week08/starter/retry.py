@@ -72,7 +72,16 @@ def is_retryable(exc: BaseException) -> bool:
     a broken credential into a slow broken credential, and on some upstreams
     into a locked account.
     """
-    raise NotImplementedError("TODO 1: which errors are retryable")
+    # Transient: the upstream is having a moment, and a moment is what a
+    # retry buys.
+    if isinstance(exc, (ToolTimeout, RateLimited, ServerError)):
+        return True
+    # ContractDrift is deliberately NOT retryable: the call succeeded and
+    # the response was valid, a field was renamed. A retry returns the same
+    # wrong shape again. Anything else (a TypeError, a ValueError from our
+    # own code, an authentication failure) is a bug or a refusal, and
+    # repeating it only makes it slower.
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -105,4 +114,52 @@ def call_with_policy(fn, *args, policy: StepPolicy, fallback=None,
     ladder skips past retrying straight to the fallback. If you find
     yourself retrying a drifted response, TODO 1 is wrong.
     """
-    raise NotImplementedError("TODO 2: the retry ladder")
+    result = StepResult()
+    started = time.monotonic()
+    slept = 0.0
+    for n in range(1, max(1, policy.attempts) + 1):
+        try:
+            value = fn(*args, **kwargs)
+            if validate is not None:
+                validate(value)          # raises on a wrong shape (drift)
+        except Exception as exc:                          # noqa: BLE001
+            result.attempts.append(
+                Attempt(n, f"{type(exc).__name__}: {exc}", slept))
+            if not is_retryable(exc) or n == policy.attempts:
+                break
+            # Exponential: base, 2x base, 4x base ... With full jitter the
+            # actual wait is uniform in [0, that], so thirty clients that
+            # failed together do not retry together.
+            delay = policy.base_delay * (2 ** (n - 1))
+            if policy.jitter:
+                delay = random.uniform(0, delay)
+            # The second cap: the whole ladder may not exceed max_elapsed.
+            if time.monotonic() - started + delay > policy.max_elapsed:
+                break
+            time.sleep(delay)
+            slept = delay
+            continue
+        result.attempts.append(Attempt(n, None, slept))
+        result.value, result.ok, result.outcome = value, True, "ok"
+        return result
+
+    # The primary is exhausted. A fallback is a different, worse call, and
+    # it is validated too: a fallback returning the wrong shape is not a
+    # rescue.
+    if fallback is not None:
+        try:
+            value = fallback(*args, **kwargs)
+            if validate is not None:
+                validate(value)
+            result.value, result.ok = value, True
+            result.used_fallback, result.outcome = True, "fallback"
+            return result
+        except Exception as exc:                          # noqa: BLE001
+            result.attempts.append(
+                Attempt(len(result.attempts) + 1,
+                        f"fallback {type(exc).__name__}: {exc}"))
+
+    result.ok = False
+    result.outcome = ("escalated" if policy.on_exhausted == "escalate"
+                      else "degraded")
+    return result
