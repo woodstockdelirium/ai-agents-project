@@ -1,0 +1,112 @@
+===== verdict: approve
+$ python 02_gate.py start
+  the run has PAUSED at the gate
+
+    action:    submit_case
+    arguments: {'topic': 'parking vignette', 'fee': {'fee_eur': 60.0, 'period': 'year'}}
+    evidence:  ['The resident parking vignette costs 60 EUR a year.']
+    degraded:  False
+    next node:     ('submit',)
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete']
+
+  This process can now exit, or be killed. Then run:
+    python 02_gate.py resume approve
+
+$ python 02_gate.py resume approve      (a SECOND process)
+  resuming a run this process did not create
+    it was paused before: ('submit',)
+
+    submitted: True
+    decision:  approve
+    fee now:   {'fee_eur': 60.0, 'period': 'year'}
+    next node:     ()
+    side effects:  ['SUBMITTED RB-2026-0042']
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete', 'gate:approve:a.muller']
+
+  decision record written to artifacts/week08_approval_approve.json
+
+===== verdict: reject
+$ python 02_gate.py start
+  the run has PAUSED at the gate
+
+    action:    submit_case
+    arguments: {'topic': 'parking vignette', 'fee': {'fee_eur': 60.0, 'period': 'year'}}
+    evidence:  ['The resident parking vignette costs 60 EUR a year.']
+    degraded:  False
+    next node:     ('submit',)
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete']
+
+  This process can now exit, or be killed. Then run:
+    python 02_gate.py resume approve
+
+$ python 02_gate.py resume reject      (a SECOND process)
+  resuming a run this process did not create
+    it was paused before: ('submit',)
+
+    submitted: False
+    decision:  reject
+    fee now:   {'fee_eur': 60.0, 'period': 'year'}
+    next node:     ()
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete', 'gate:reject:a.muller']
+
+  decision record written to artifacts/week08_approval_reject.json
+
+===== verdict: edit
+$ python 02_gate.py start
+  the run has PAUSED at the gate
+
+    action:    submit_case
+    arguments: {'topic': 'parking vignette', 'fee': {'fee_eur': 60.0, 'period': 'year'}}
+    evidence:  ['The resident parking vignette costs 60 EUR a year.']
+    degraded:  False
+    next node:     ('submit',)
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete']
+
+  This process can now exit, or be killed. Then run:
+    python 02_gate.py resume approve
+
+$ python 02_gate.py resume edit      (a SECOND process)
+  resuming a run this process did not create
+    it was paused before: ('submit',)
+
+    submitted: True
+    decision:  edit
+    fee now:   {'fee_eur': 55.0, 'period': 'year'}
+    next node:     ()
+    side effects:  ['SUBMITTED RB-2026-0042 (edited)']
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete', 'gate:edit:a.muller']
+
+  decision record written to artifacts/week08_approval_edit.json
+
+===== verdict: timeout
+$ python 02_gate.py start
+  the run has PAUSED at the gate
+
+    action:    submit_case
+    arguments: {'topic': 'parking vignette', 'fee': {'fee_eur': 60.0, 'period': 'year'}}
+    evidence:  ['The resident parking vignette costs 60 EUR a year.']
+    degraded:  False
+    next node:     ('submit',)
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete']
+
+  This process can now exit, or be killed. Then run:
+    python 02_gate.py resume approve
+
+$ python 02_gate.py resume timeout      (a SECOND process)
+  resuming a run this process did not create
+    it was paused before: ('submit',)
+
+    submitted: False
+    decision:  timeout
+    fee now:   {'fee_eur': 60.0, 'period': 'year'}
+    next node:     ()
+    side effects:  []
+    events:        ['search:ok:x1', 'fees:ok:x1', 'draft:complete', 'gate:timeout:timeout after 24h']
+
+  decision record written to artifacts/week08_approval_timeout.json
+

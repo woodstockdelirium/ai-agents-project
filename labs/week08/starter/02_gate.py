@@ -34,6 +34,7 @@ def show(graph, cfg) -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     mode = sys.argv[1] if len(sys.argv) > 1 else "start"
     verdict = sys.argv[2] if len(sys.argv) > 2 else "approve"
     cfg = {"configurable": {"thread_id": CASE}}
@@ -42,6 +43,8 @@ def main() -> int:
     DB.parent.mkdir(parents=True, exist_ok=True)
     if mode == "start":
         DB.unlink(missing_ok=True)
+        from graph import SIDE_EFFECT_LOG
+        SIDE_EFFECT_LOG.unlink(missing_ok=True)
 
     with SqliteSaver.from_conn_string(str(DB)) as saver:
         graph = build(plan, saver)
@@ -66,6 +69,11 @@ def main() -> int:
         print(f"    it was paused before: {before.next}\n")
 
         resume = {"verdict": verdict, "by": "a.muller"}
+        if verdict == "timeout":
+            # Nobody answered within the deadline. The decision made in
+            # advance (DECISIONS.md, week 8): do not submit, keep the case
+            # for a person. The record says it was the clock, not a person.
+            resume = {"verdict": "timeout", "by": "timeout after 24h"}
         if verdict == "edit":
             # The approver's most common response is neither approve nor
             # reject: it is approve with one field changed. A gate with no
@@ -80,13 +88,14 @@ def main() -> int:
         show(graph, cfg)
 
         record = {"case_id": CASE, "verdict": verdict,
-                  "by": "a.muller", "submitted": out.get("submitted"),
+                  "by": resume["by"], "submitted": out.get("submitted"),
                   "decision": out.get("decision"),
                   "arguments": out.get("fee"),
                   "evidence": out.get("passages"),
                   "events": out.get("events")}
-        write_json("artifacts/week08_approval.json", record)
-        print("\n  decision record written to artifacts/week08_approval.json")
+        write_json(f"artifacts/week08_approval_{verdict}.json", record)
+        print(f"\n  decision record written to "
+              f"artifacts/week08_approval_{verdict}.json")
     return 0
 
 
