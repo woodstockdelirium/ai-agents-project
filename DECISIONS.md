@@ -1049,11 +1049,175 @@ rank 2.
 
 ### Deferred
 
-- Wiring the retriever into `MemoryStore.search` (the "Wire it in" step).
-  The `app/` package the brief targets (`app/memory.py`, `python -m
-  app.run`) ships with the week 8 skeleton and is not in this repository
-  yet, so I kept the retriever in `labs/week07/starter/` and will put it
-  behind `search` when `app/` arrives, keeping the signature unchanged. The
-  week 6 store's `search` is still keyword overlap.
+- ~~Wiring the retriever into `MemoryStore.search`.~~ Done when the
+  application was assembled (see "Assembling the application" below):
+  dense 600/80 behind the unchanged `search` signature.
 - Query decomposition for compositional questions like Q05: identified as
   the fix, not built.
+
+## Assembling the application (before the week 8 check-in)
+
+**Conditions.** skeleton version 2026-10 | all model stages
+`qwen3:4b-instruct`, embeddings `nomic-embed-text` | served locally, CPU
+only | date: 2026-12-09.
+
+`app/` is installed from the skeleton, with a `pyproject.toml` that installs
+both `project` and `app`. Weeks 2 to 8 replace their stubs (`python -m
+app.run --stages`), and only week 9 (vision, checks) is still a stub. One
+commit per week, each checked with the brief's command.
+
+| stage | what is in it | decision it carries |
+|---|---|---|
+| extract (2) | week 2 extractor, `SYSTEM` = few-shot prompt | week 2, entry 6: few-shot shipped |
+| route (3) | week 3 routes and router | week 3: router, floor disabled, safe default `info` |
+| agent (4) | week 4 loop, tools, handbook, `persist=False` | week 4 caps (6 steps, 8,000 tokens, stall 2) |
+| plan (5) | planner and plan validator **written** for this app | week 5: flat plan, repair once then refuse |
+| review (5) | a **chosen** pass-through, returns None ("not reviewed") | week 5, entry 5: the reviewer bought nothing |
+| memory (6+7) | week 6 store, `search` body = subject facts first, then dense 600/80 | weeks 6 and 7 |
+| mcp (6) | week 6 server, bearer-token auth | week 6 follow-up |
+| retry, gate (8) | see Week 8 below | week 8 |
+
+Two choices made while wiring:
+- **Memory search returns the resident's own facts first**, then fills k
+  with corpus chunks. A fact the resident told us outranks a general page.
+  Checked: the A. Muller request ends `hits 3`, and its answer uses both the
+  remembered bin and the corpus collection rules.
+- **The reviewer stays off.** Week 5 measured it approving every correct fix
+  for about 3× the tokens. Its `@stub` marker is removed because this is a
+  decision, not a skipped week, and it still returns None, never an
+  approval.
+
+### For the check-in: in, out, open
+
+- **In:** weeks 2 to 8, end to end. `python -m app.run --batch` finishes
+  with nobody present (6-case slice: exit 0, 6 traces, ~9 min).
+- **Out:** week 9 (vision and checks are stubs until that practical);
+  `qwen2.5:7b`, which does not fit on this machine, so every stage runs the
+  4B.
+- **Open, and what currently stands in the way of week 10's unattended
+  runs:**
+  1. **Time.** The full 58-case gold set is about 90 minutes per pass on
+     this CPU, and the first search in each process spends ~50 s building
+     the index. Week 10 asks for repeated passes, which means overnight runs
+     or a persisted index.
+  2. **`ok` is not "correct".** In the batch slice, T-02 ("not covered", it
+     is R-12) and T-05 ("hours not available", they are 09:00–11:30) both
+     end `ok`. The pipeline records that it ran, not that it was right.
+     Week 10's scorer has to supply that.
+  3. **Retrieval always returns k.** The request route's approval payload
+     carried three irrelevant corpus chunks as "evidence" for a broken badge
+     reader, and Q12 (unanswerable) still gets passages. The evidence the
+     approver reads should be filtered by relevance.
+
+## Week 8
+
+**Run conditions.** fault seed: 42 | attempts: 3 | base delay: 0.05 s (graph
+nodes; 0.02 s in `01_survive.py`'s hardened policy) | max elapsed: 3.0 s |
+jitter: full | LangGraph 1.3.0, langgraph-checkpoint-sqlite 3.1.3 | no model
+in blocks 1–3 | date: 2026-12-09. Raw output is in `labs/week08/runs/`.
+
+### 1. Which errors are retryable
+
+Retryable: `ToolTimeout`, `RateLimited`, `ServerError`. In the application
+also built-in `TimeoutError`/`ConnectionError` and the OpenAI SDK's
+`APITimeoutError`, `APIConnectionError`, `RateLimitError` and
+`InternalServerError`, because those are the real transient failures of the
+Ollama endpoint. A malformed body (an HTML 502 page instead of JSON) is
+reported as a server error, so it is retried too: the upstream is broken,
+not the contract.
+
+Deliberately NOT retryable: **`ContractDrift`**, and anything else (our own
+`TypeError`s, a 4xx, an authentication failure). Retrying a call that
+**succeeded** with a renamed field returns the same valid, wrong response as
+fast as the network allows, burns the attempt budget, and then reports a
+transient failure that never happened. Measured: on the drift fault the fee
+step makes **one** attempt, then degrades and says the fee service changed
+its format.
+
+### 2. The fault matrix
+
+Eight faults, each aimed at both search and fees, seed 42:
+
+| | correct | WRONG | degraded | failed |
+|---|---|---|---|---|
+| baseline (1 attempt, no fallback, no validation) | 1 | 0 | 2 | 5 |
+| hardened | 2 | 0 | 5 | 1 |
+
+What hardening actually bought: not correct answers, which went from 1 to 2,
+and only because *flaky* is the one fault a retry genuinely fixes. It took
+**failed from 5 to 1** by turning outright failures into degraded answers
+that name what is missing: search falls back to the cached copy, and the
+answer says the fee is unavailable. The remaining failure is *empty*, where
+both tools return nothing and there is honestly nothing to say.
+
+Two baseline "degraded" verdicts were flattering. On *malformed*, an HTML
+error page was counted as a passage. On *drift*, the renamed field simply
+read as "no fee". The harness's WRONG column stayed at 0 only because it
+checks one key. In the graph, the shape of both responses is validated.
+
+### 3. The empty result
+
+An empty result is not an error, and my pipeline does not treat it as a
+success either. It treats it as **"the handbook does not cover this"**: the
+answer is degraded and says so in the text ("Not available right now: a
+handbook passage about … (the handbook does not cover it)"), with the help
+desk number. An empty fee `{}` is likewise "no fee listed", not contract
+drift. The reason: an empty list treated as success is how a pipeline
+answers from nothing, and week 4's T-10 showed what a model does with
+nothing. It invents a fee.
+
+### 4. The gate
+
+Gated step: **`submit_case`** (and, from week 9, posting an invoice). It is
+the only step that changes something outside the system and cannot be taken
+back. Search, fee lookup and drafting only read or write a draft. Gating
+them would put the approver in front of four prompts per request, and an
+approver who clicks through three harmless gates will click through the
+fourth.
+
+An unanswered approval after the timeout: **do not submit, and keep the case
+for a person.** The decision record names the clock as the decider ("timeout
+after 24h"; in the app, "timeout default (unattended run, nobody to ask)"),
+not a person. That protects the resident from a request filed with fields
+nobody checked, and the help desk from acting on a model's extraction
+without review. The cost is a case that waits: a slower, but recoverable,
+outcome. Proven both ways: `02_gate.py resume timeout` (not submitted), and
+the application's unattended run, where the gate answers in 0 ms with the
+timeout default.
+
+The approval payload carries the **exact arguments** that would be submitted
+(category, urgency, due date, quote), the evidence, whether the run was
+degraded and what is missing. It deliberately does not carry a summary
+written by a model: the model whose output is being checked would also be
+writing the account of it. Reject and edit both work from a second process.
+An edit submits the **edited** arguments (fee 55 instead of 60 in the lab,
+urgency standard → urgent in the application), and the record keeps both.
+
+### 5. The duplicate the state does not show
+
+I put a side effect above the interrupt (a line appended to
+`artifacts/week08_side_effect.log`, on only with `W08_SIDE_EFFECT=1`). It
+executed **2** times, and the log has two lines. The recorded state showed it
+**once** (`PREPARED RB-2026-0042` appears once in `side_effects`).
+
+What that means for anything my gated node does before it asks: the first
+execution never returns, so its state update is discarded while its effect
+on the outside world is not. A case file written or an email sent above the
+interrupt happens twice on a run whose state looks clean. So above an
+interrupt, read only: the application's `_submit` node does nothing before
+`interrupt()`, and the submission happens after it, from the resume value.
+
+### What the fault harness cannot simulate
+
+A partial success: a call that succeeds and changes something, then fails
+before returning. A retry of that duplicates the effect, exactly like the
+interrupt above, and none of the eight faults models it.
+
+### Deferred
+
+- The full 58-case batch (about 90 minutes per pass on this CPU). The
+  unattended path is proven on a 6-case slice.
+- One trace where a retry, a fallback and the gate are all visible
+  (homework). The lab traces show the ladder, and the application traces
+  show the gate, but there is no single run showing all three yet: the
+  application has no fault injection wired in.
