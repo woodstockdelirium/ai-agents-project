@@ -1,0 +1,9 @@
+$ python -m app.run --image labs/week09/images/INV-005.png "Post this invoice."   (2026-12-09, qwen3-vl:4b not installed)
+   0 ok       model     vision.read_group:identity     131.9 ms
+   1 ok       model     vision.read_group:amounts       75.2 ms
+
+I could not read this image. Please telephone the help desk on 4796-2222.
+
+outcome  refused
+case     adhoc-5e4c720346   week 9   model qwen3-vl:4b
+trace    504efbb22408, appended to artifacts/traces.jsonl
