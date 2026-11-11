@@ -1,0 +1,13 @@
+$ python labs/week09/starter/01_extract.py --replay   (replayed 2026-12-09 from the course recording: qwen3-vl:4b on an Apple M4)
+doc        total read      truth     outcome      s  first check that fired
+----------------------------------------------------------------------------------------
+INV-001       1498.54    1498.54     correct   34.0  
+INV-002         851.0      851.0     correct   28.7  
+INV-003       1129.23    1129.23     correct   38.0  
+INV-004       2446.94    2446.94     correct   24.8  
+INV-005        823.68     823.68     correct   24.9  
+
+  correct 5, WRONG 0, caught 0, refused 0, false alarms 0  (of 5)
+  WRONG is the count of extractions that were incorrect and that
+  every check accepted. Those are the ones a human would have had
+  to open the image to find, and nobody opens ten thousand images.

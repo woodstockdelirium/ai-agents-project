@@ -1,0 +1,18 @@
+guard, on purpose:
+  a) done_reason=length                        -> refuse: done_reason=length: the model ran out of context before answering
+  b) empty, answer in thinking (think=False)   -> refuse: empty content, but `thinking` holds 56 chars: the answer went there (think=False?)
+  c) not JSON (prose drift)                    -> refuse: content is not JSON (Unterminated string starting at at 41)
+  c) JSON but a list                           -> refuse: JSON is a list, not an object
+  d) a required key missing                    -> refuse: missing required keys ['total_amount']
+  e) every value blank                         -> refuse: every value is null or blank: the object says nothing
+  good                                         -> ACCEPT {'net_amount': '1 280.80', 'vat_amount': '217.74', 'total_amount': '1 498.54'}
+
+guard over the recorded raw responses (75 calls):
+  agrees with the recorded verdict on 75, differs on 0
+
+checks:
+  INV-002, no purchase order: clean
+  1180.80 + 200.74 = 1381.54; 1180.80 x 0.17 = 200.736
+  wrong but self-consistent amounts: clean (every check passes)
+  same with the total misread by 10: ['arithmetic: 1180.80 + 200.74 != 1391.54']
+  '12 34 56' as an amount: ['unreadable amount(s): total']

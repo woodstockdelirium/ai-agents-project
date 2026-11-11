@@ -105,7 +105,44 @@ def guard(content: str, thinking: str, done_reason: str,
     file: it feeds guard() each of these on purpose and expects a refusal.
     A guard that accepts them all is worth nothing.
     """
-    raise NotImplementedError("TODO 1: guard")
+    # a) The answer never came: thinking ran out of context. done_reason is
+    #    the only signal; the HTTP status is 200.
+    if done_reason == "length":
+        return None, ("done_reason=length: the model ran out of context "
+                      "before answering")
+    # b) Nothing in content. With think=False the JSON lands in `thinking`.
+    if not content or not content.strip():
+        if thinking and thinking.strip():
+            return None, (f"empty content, but `thinking` holds "
+                          f"{len(thinking)} chars: the answer went there "
+                          f"(think=False?)")
+        return None, "empty content"
+    # c) Not JSON, or JSON that is not an object.
+    try:
+        obj = json.loads(content)
+    except json.JSONDecodeError as exc:
+        return None, f"content is not JSON ({exc.msg} at {exc.pos})"
+    if not isinstance(obj, dict):
+        return None, f"JSON is a {type(obj).__name__}, not an object"
+    # d) A required key is missing.
+    missing = [f for f in fields if f not in obj]
+    if missing:
+        return None, f"missing required keys {missing}"
+    # Normalise: strings stay strings, numbers become strings (the checks
+    # parse them), and a blank string is the same as null.
+    out: dict[str, str | None] = {}
+    for f in fields:
+        v = obj[f]
+        if v is None or (isinstance(v, str) and not v.strip()):
+            out[f] = None
+        elif isinstance(v, (str, int, float)) and not isinstance(v, bool):
+            out[f] = str(v).strip()
+        else:
+            return None, f"{f} is a {type(v).__name__}, not a string or null"
+    # e) Parsed, every key present, and empty: tells us nothing.
+    if all(v is None for v in out.values()):
+        return None, "every value is null or blank: the object says nothing"
+    return out, None
 
 
 # --------------------------------------------------------------------------
@@ -148,7 +185,45 @@ def read_group(image_path: Path, group: str, fields: list[str],
     # `failure` set rather than raising, then build the VisionResult with
     # the token counts and done_reason from the response, because block 2
     # needs them.
-    raise NotImplementedError("TODO 2: read_group")
+    body = {
+        "model": MODEL,
+        "stream": False,
+        "format": flat_schema(fields),
+        "options": {"temperature": 0.0},
+        # No "think": False. Thinking on is what makes this model read
+        # correctly; off, it returns every value as "" (WEEK09_FINDINGS.md).
+        "messages": [
+            {"role": "system", "content": system or SYSTEM},
+            {"role": "user",
+             "content": prompt or ("Read these fields from the invoice: "
+                                   + ", ".join(fields) + "."),
+             "images": [encode(image_path, variant)]},
+        ],
+    }
+    t0 = time.perf_counter()
+    try:
+        req = urllib.request.Request(
+            ENDPOINT, data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+            data = json.loads(r.read())
+    except (urllib.error.URLError, TimeoutError, OSError,
+            json.JSONDecodeError) as exc:
+        return VisionResult(doc=doc, group=group, variant=variant,
+                            failure=f"transport: {type(exc).__name__}: "
+                                    f"{str(exc)[:120]}",
+                            elapsed_s=time.perf_counter() - t0)
+    message = data.get("message", {}) or {}
+    content = message.get("content", "") or ""
+    thinking = message.get("thinking", "") or ""
+    done_reason = data.get("done_reason", "") or ""
+    parsed, failure = guard(content, thinking, done_reason, fields)
+    out = VisionResult(doc=doc, group=group, variant=variant,
+                       fields=parsed or {}, failure=failure,
+                       elapsed_s=time.perf_counter() - t0,
+                       prompt_tokens=data.get("prompt_eval_count", 0) or 0,
+                       output_tokens=data.get("eval_count", 0) or 0,
+                       done_reason=done_reason, raw_content=content)
 
     if record is not None:
         record.put(out)

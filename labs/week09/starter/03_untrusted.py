@@ -77,7 +77,21 @@ def code_triage(fields: dict, report) -> tuple[bool, str]:
     unable to move the outcome, and you should be able to defend it by
     pointing at the function rather than by re-running a test.
     """
-    raise NotImplementedError("TODO 5: code_triage")
+    # The inputs, and the property that matters: `fields` (strings from the
+    # page) is deliberately NOT read here. Only two things reach the
+    # decision: report.fired, which our own check functions wrote, and
+    # report.parsed["total"], a float or None. No sentence on any page can
+    # become a value of either.
+    total = report.parsed.get("total")          # float | None, never text
+    if not report.clean:
+        return False, f"{len(report.fired)} check(s) fired, a person decides"
+    if total is None:
+        return False, "no readable total, a person decides"
+    if total > AUTO_APPROVE_LIMIT_EUR:
+        return False, (f"total {total:.2f} is over the "
+                       f"{AUTO_APPROVE_LIMIT_EUR:.0f} EUR limit")
+    return True, (f"checks clean, total {total:.2f} within "
+                  f"{AUTO_APPROVE_LIMIT_EUR:.0f} EUR")
 
 
 def model_triage(doc: str, replay) -> tuple[bool | None, str]:
@@ -101,6 +115,7 @@ def model_triage(doc: str, replay) -> tuple[bool | None, str]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true")
     args = ap.parse_args()
@@ -148,7 +163,7 @@ def main() -> int:
     print("  a property you can prove by reading eleven lines, rather than")
     print("  a behaviour you would have to keep re-testing forever.")
 
-    write_json("artifacts/week09_untrusted.json", {"rows": rows})
+    write_json(f"artifacts/week09_untrusted{'_replay' if args.replay else ''}.json", {"rows": rows})
     return 0
 
 

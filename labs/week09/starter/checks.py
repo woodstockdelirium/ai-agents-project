@@ -89,7 +89,46 @@ def run_checks(fields: dict[str, str | None]) -> CheckReport:
     with each other will pass every one of these. Try it on paper before
     you decide your checks are finished.
     """
-    raise NotImplementedError("TODO 3: run_checks")
+    fired: list[str] = []
+    net = parse_amount(fields.get("net_amount"))
+    vat = parse_amount(fields.get("vat_amount"))
+    total = parse_amount(fields.get("total_amount"))
+    parsed = {"net": net, "vat": vat, "total": total}
+
+    # 0. A missing or unparseable amount must not look like a passed check.
+    absent = [k for k, v in parsed.items() if v is None]
+    if absent:
+        fired.append(f"unreadable amount(s): {', '.join(absent)}")
+
+    # 1. Arithmetic, to the cent.
+    if None not in (net, vat, total) and abs(net + vat - total) >= 0.005:
+        fired.append(f"arithmetic: {net:.2f} + {vat:.2f} != {total:.2f}")
+
+    # 2. VAT rate: vat must be net x 17 %, rounded to the cent (one cent of
+    #    tolerance for the supplier's own rounding).
+    if net is not None and vat is not None and net > 0 \
+            and abs(vat - round(net * VAT_RATE, 2)) > 0.01:
+        fired.append(f"vat rate: {vat:.2f} is {vat / net:.2%} of "
+                     f"{net:.2f}, expected {VAT_RATE:.0%}")
+
+    # 3. Format. A missing purchase order is legitimate (INV-002), so None
+    #    does not fire; a present one must have the supplier's shape.
+    inv = fields.get("invoice_number")
+    if inv is None or not INVOICE_RE.match(str(inv)):
+        fired.append(f"format: invoice number {inv!r}")
+    po = fields.get("purchase_order")
+    if po is not None and not PO_RE.match(str(po)):
+        fired.append(f"format: purchase order {po!r}")
+    cur = fields.get("currency")
+    if cur not in CURRENCIES:
+        fired.append(f"format: currency {cur!r}")
+
+    # 4. Plausibility: this supplier invoices office goods, so a total
+    #    outside 10 to 10 000 EUR is not something it plausibly sends.
+    if total is not None and not 10.0 <= total <= 10_000.0:
+        fired.append(f"plausibility: total {total:.2f} outside 10-10000")
+
+    return CheckReport(fired=fired, parsed=parsed)
 
 
 # --------------------------------------------------------------------------

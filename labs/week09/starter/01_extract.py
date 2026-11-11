@@ -51,6 +51,7 @@ def extract_one(doc: str, variant: str, replay: Fixture | None,
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true",
                     help="use the recorded run instead of calling the model")
@@ -100,7 +101,10 @@ def main() -> int:
             outcome={"correct": "ok", "false_alarm": "ok", "caught": "degraded",
                      "WRONG": "error", "refused": "refused"}[outcome],
             verdict=outcome, checks_fired=report.fired,
-            call_failures=failures)
+            call_failures=failures,
+            # A replayed recording is not a run of this system: it stays
+            # out of traces.jsonl, which week 10 evaluates as real runs.
+            persist=not args.replay)
         rows.append({"doc": doc, "outcome": outcome, "fields": fields,
                      "parsed": report.parsed, "checks_fired": report.fired,
                      "call_failures": failures, "variant": args.variant,
@@ -118,7 +122,8 @@ def main() -> int:
     print("  every check accepted. Those are the ones a human would have had")
     print("  to open the image to find, and nobody opens ten thousand images.")
 
-    write_json("artifacts/week09_extractions.json",
+    write_json(f"artifacts/week09_extractions"
+               f"{'_replay' if args.replay else ''}.json",
                {"variant": args.variant, "rows": rows, "tally": counts})
     return 0
 

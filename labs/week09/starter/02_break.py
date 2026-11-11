@@ -122,6 +122,7 @@ def naive(replay) -> dict:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true")
     ap.add_argument("--sweep", action="store_true")
@@ -140,7 +141,7 @@ def main() -> int:
         out["sweep"] = sweep(replay)
     if args.naive:
         out["architecture"] = naive(replay)
-    write_json("artifacts/week09_break.json", out)
+    write_json(f"artifacts/week09_break{'_replay' if args.replay else ''}.json", out)
     return 0
 
 
