@@ -1,0 +1,39 @@
+$ python labs/week09/starter/02_break.py --replay   (replayed 2026-12-09 from the course recording: qwen3-vl:4b on an Apple M4)
+DEGRADATION SWEEP, scored on all three amounts
+
+variant                   001      002      003      004      005     WRONG
+----------------------------------------------------------------------------------
+clean                      ok       ok       ok       ok       ok         0
+scale=0.6                  ok       ok       ok       ok       ok         0
+scale=0.4                  ok       ok       ok       ok       ok         0
+scale=0.4+jpeg=20          ok       ok   caught       ok       ok         0
+scale=0.4+blur=1.0         ok       ok   refuse       ok       ok         0
+scale=0.4+rotate=4         ok       ok    alarm       ok       ok         0
+
+  Read the WRONG column first. It is the count of extractions
+  that were incorrect AND passed every check, which is the only
+  kind a human would have had to open the image to catch.
+
+  Then ask two questions of the table:
+   1. Which variants changed nothing? Say why that is a result.
+   2. Which DOCUMENT fails first, and what is different about it?
+
+ARCHITECTURE COMPARISON on the clean images
+
+doc         grouped    g s     naive    n s   guard on the naive call
+------------------------------------------------------------------------------
+INV-001          ok   34.0        ok   46.7   -
+INV-002          ok   28.7        ok   21.5   -
+INV-003          ok   38.0        ok   32.6   -
+INV-004          ok   24.8        ok   19.4   -
+INV-005          ok   24.9        ok   19.7   -
+
+  total wall clock: grouped 150s, naive 140s
+  largest output:   grouped 46 tokens, naive 85 tokens
+
+  If both columns say ok, that is the finding, not a disappointment.
+  The naive version is not broken. It is UNRELIABLE, which is
+  worse, because it passes the test you were going to run.
+  WEEK09_FINDINGS.md records three ways it has been seen to fail
+  silently. None of them reproduced here. Design for the failure
+  you cannot reproduce: that is what guard() is for.
