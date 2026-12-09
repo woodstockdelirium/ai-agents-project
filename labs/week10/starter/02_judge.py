@@ -30,7 +30,9 @@ SWEEP = [0.15, 0.25, 0.35, 0.45, 0.50, 0.55, 0.65, 0.75, 0.85]
 
 
 def collect(replay: bool) -> dict[str, J.Judgment]:
-    recorded = J.load_recorded()
+    # Replay reads the course's recording; live reads and extends this
+    # repository's own file, so the two are never mixed.
+    recorded = J.load_recorded(own=not replay)
     if replay:
         if not recorded:
             print("no fixture at fixtures/judgments.json. Run without "
@@ -50,12 +52,14 @@ def collect(replay: bool) -> dict[str, J.Judgment]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay", action="store_true")
     args = ap.parse_args()
 
     judgments = collect(args.replay)
     agreement = J.validate(judgments)
+    print(f"judgments from: {'the course recording' if args.replay else J.own_path()}")
 
     print(f"\nJUDGE AGAINST HAND LABELS, threshold {J.THRESHOLD}\n")
     print(f"{'case':<7}{'human':>7}{'judge':>7}{'score':>7}   why the human said so")
@@ -106,7 +110,7 @@ def main() -> int:
           f"{total / max(agreement.n, 1):.1f}s each, against microseconds")
     print("  for a deterministic check. Judge only what a check cannot reach.")
 
-    write_json("artifacts/week10_judge.json",
+    write_json(f"artifacts/week10_judge{'_replay' if args.replay else ''}.json",
                {"threshold": J.THRESHOLD, "rows": agreement.rows,
                 "confusion": agreement.confusion(), "sweep": sweep_rows})
     return 0

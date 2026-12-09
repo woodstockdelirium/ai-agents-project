@@ -164,7 +164,16 @@ def build_metric():
     runs for somebody who has not installed DeepEval yet. Block 1 needs no
     model at all and should not be blocked by a dependency it never uses.
     """
-    raise NotImplementedError("TODO 3a: build_metric")
+    from deepeval.metrics import GEval
+    from deepeval.models import OllamaModel
+    from deepeval.test_case import SingleTurnParams
+
+    model = OllamaModel(model=MODEL, base_url=ENDPOINT, temperature=0)
+    return GEval(name="grounded answer", criteria=CRITERIA,
+                 evaluation_params=[SingleTurnParams.INPUT,
+                                    SingleTurnParams.ACTUAL_OUTPUT,
+                                    SingleTurnParams.EXPECTED_OUTPUT],
+                 model=model, threshold=THRESHOLD, async_mode=False)
 
 
 def judge_one(metric, case: Labelled) -> Judgment:
@@ -176,7 +185,16 @@ def judge_one(metric, case: Labelled) -> Judgment:
     the cost of a judged case against the cost of a deterministic check, and
     you cannot make that argument without the number.
     """
-    raise NotImplementedError("TODO 3b: judge_one")
+    from deepeval.test_case import LLMTestCase
+    test_case = LLMTestCase(input=case.question, actual_output=case.actual,
+                            expected_output=case.expected)
+    t0 = time.perf_counter()
+    metric.measure(test_case)
+    seconds = round(time.perf_counter() - t0, 1)
+    score = float(metric.score or 0.0)
+    return Judgment(case_id=case.case_id, score=score,
+                    verdict="pass" if score >= THRESHOLD else "fail",
+                    reason=(metric.reason or "")[:160], seconds=seconds)
 
 
 # --------------------------------------------------------------------------
@@ -202,7 +220,22 @@ def validate(judgments: dict[str, Judgment],
     and if your validate ignores it, every row of that sweep will be
     identical.
     """
-    raise NotImplementedError("TODO 4: validate")
+    threshold = THRESHOLD if threshold is None else threshold
+    agreement = Agreement()
+    for case in LABELS:
+        j = judgments.get(case.case_id)
+        if j is None:
+            continue
+        # The verdict is RECOMPUTED from the score at this threshold. The
+        # recorded j.verdict was frozen at whatever threshold was in force
+        # when the call was made, and is deliberately ignored.
+        verdict = "pass" if j.score >= threshold else "fail"
+        agreement.rows.append({
+            "case_id": case.case_id, "human": case.human, "judge": verdict,
+            "score": j.score, "threshold": threshold,
+            "why_human": case.why, "why_judge": j.reason,
+            "seconds": j.seconds})
+    return agreement
 
 
 def fixture_path() -> Path:
@@ -214,15 +247,20 @@ def fixture_path() -> Path:
     return here.parent.parent / "fixtures" / "judgments.json"
 
 
-def load_recorded() -> dict[str, Judgment]:
-    p = fixture_path()
+def own_path() -> Path:
+    """Where THIS repository's live judgments are written."""
+    return fixture_path().with_name("judgments_own.json")
+
+
+def load_recorded(own: bool = False) -> dict[str, Judgment]:
+    p = own_path() if own else fixture_path()
     if not p.exists():
         return {}
     return {k: Judgment(**v) for k, v in json.loads(p.read_text()).items()}
 
 
-def save_recorded(judgments: dict[str, Judgment]) -> None:
-    p = fixture_path()
+def save_recorded(judgments: dict[str, Judgment], own: bool = True) -> None:
+    p = own_path() if own else fixture_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({k: vars(v) for k, v in judgments.items()},
                             indent=1) + "\n")
