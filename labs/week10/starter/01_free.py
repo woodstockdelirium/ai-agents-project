@@ -25,6 +25,7 @@ WEEKS = [5, 8, 9]
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", type=int, default=None)
     args = ap.parse_args()
@@ -37,6 +38,11 @@ def main() -> int:
         return 0
 
     everything = load_traces()
+    # The reference has weeks 5, 8 and 9 only. This repository has lab
+    # traces from every week it ran, so the rows follow the data.
+    global WEEKS
+    WEEKS = sorted({t["week"] for t in everything
+                    if t.get("notes", {}).get("source", "lab") == "lab"})
     names = ["accuracy", "consistency", "robustness", "predictability",
              "safety"]
     print(f"THE FREE LAYER, {len(everything)} recorded runs, zero model calls\n")
