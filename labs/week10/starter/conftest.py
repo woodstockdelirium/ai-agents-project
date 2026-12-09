@@ -1,5 +1,10 @@
 """Marker registration, so `-m "not judged"` works without a warning."""
 
+import os
+
+# No telemetry from DeepEval: the judge runs locally and so does its data.
+os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
+
 
 def pytest_configure(config):
     config.addinivalue_line(

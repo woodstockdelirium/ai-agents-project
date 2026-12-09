@@ -1,0 +1,32 @@
+[failed as it should] test_traces_exist
+    sabotage: no traces at all
+    message: no traces recorded. Week 10 has nothing to evaluate.
+[failed as it should] test_every_trace_carries_its_conditions
+    sabotage: one trace with an empty run_date
+    message: 1 traces without model or run_date
+[failed as it should] test_condition_keys_are_consistent_within_a_week
+    sabotage: week 2 spelling prompt_version a second way
+    message: week 2 (lab) records its conditions under more than one set of keys: [('language', 'prompt_version', 'variant'), ('promptVersion', 'variant')]
+[failed as it should] test_failures_flag_themselves
+    sabotage: three instrumented app failures with every step ok
+    message: only 25% of failed runs flagged themselves. 1 of 4 runs that did not succeed flagged themselves in their own record
+[failed as it should] test_goldset_cases_are_unique
+    sabotage: the same case id twice
+    message: duplicate case_id in the gold set
+[failed as it should] test_goldset_grew_with_the_project
+    sabotage: a gold set with one week in it
+    message: gold set only has cases from weeks {2}
+[failed as it should] test_judge_agrees_with_human_labels
+    sabotage: threshold 0.15
+    message: judge agrees with 6/12 hand labels at threshold 0.15; below 75% no judged metric in this report means anything. {'true_pass': 5, 'true_fail': 1, 'fals
+[failed as it should] test_judge_makes_no_false_passes
+    sabotage: threshold 0.15
+    message: the judge passed ['L-02', 'L-06', 'L-07', 'L-10', 'L-11', 'L-12'] at threshold 0.15, which a human failed: the gate would go green on them
+[failed as it should] test_threshold_is_not_on_a_cliff
+    sabotage: threshold 0.45, the lower edge of the perfect band
+    message: agreement moves from 1.00 at 0.45 to 0.75 at 0.40: the threshold sits on a cliff, so the reported agreement is an artefact of where it was set
+[failed as it should] test_judge_makes_no_false_passes
+    sabotage: threshold 0.35 (a gentle slope, not a cliff: this gate catches it)
+    message: the judge passed ['L-06', 'L-11', 'L-12'] at threshold 0.35, which a human failed: the gate would go green on them
+
+10/10 gates failed when broken on purpose
