@@ -208,6 +208,7 @@ def _recall(run: _Run, subject: str, text: str) -> list[str]:
                                      policy=SEARCH_POLICY)
         facts = [str(f) for f in (res.value or [])] if res.ok else []
         s.detail(hits=len(facts), tries=res.tries, outcome=res.outcome)
+        s.ok = res.ok                    # week 10: a degraded step says so
         if not res.ok:
             run.missing.append("memory")
     return facts
@@ -220,6 +221,10 @@ def _gate(run: _Run, payload: dict) -> dict:
                                           unattended=run.unattended)
         s.detail(action=payload["action"],
                  verdict=decision.get("verdict"), by=decision.get("by"))
+        # Week 10: the step's action is the submission. If it did not
+        # happen (reject, timeout, pending), the step did not achieve it,
+        # and the trace must say so where a harness looks: step.ok.
+        s.ok = decision.get("verdict") in ("approve", "edit")
     return decision
 
 
@@ -231,6 +236,7 @@ def _submit(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
         record, meta = extractor.extract(run.client, extractor.SYSTEM, text)
         s.tokens(meta.get("prompt_tokens"), meta.get("completion_tokens"))
         s.detail(valid=record is not None, error=meta.get("error"))
+        s.ok = record is not None        # an invalid record is a failure
     if record is None:
         return ("I could not turn this message into a request, so nothing "
                 f"was logged. {HELP_DESK}"), "refused"
@@ -258,6 +264,7 @@ def _answer(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
         plan = agents.make_plan(text)
         plan_ok, problems = agents.validate_plan(plan)
         s.detail(steps=len(plan.steps), plan_ok=plan_ok, problems=problems)
+        s.ok = plan_ok
     if not plan_ok:
         run.notes["plan_problems"] = problems
         return f"I could not plan an answer to this. {HELP_DESK}", "refused"
@@ -276,6 +283,7 @@ def _answer(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
                                      policy=AGENT_POLICY)
         result = res.value
         s.detail(tries=res.tries, outcome=res.outcome)
+        s.ok = res.ok and (res.value is None or not res.value.cap_fired)
         failed = [a.error for a in res.attempts if a.error]
         if failed:
             run.notes["call_failures"] = len(failed)
@@ -364,6 +372,7 @@ def _image(run: _Run, text: str, image: Path) -> tuple[str, Outcome]:
             s.tokens(result.prompt_tokens or None,
                      result.output_tokens or None)
             s.detail(failure=result.failure)
+            s.ok = result.failure is None
             if result.failure:
                 failures += 1
             else:
@@ -376,6 +385,7 @@ def _image(run: _Run, text: str, image: Path) -> tuple[str, Outcome]:
         _mark(s, checks.run_checks, 9)
         report = checks.run_checks(fields)
         s.detail(fired=report.fired)
+        s.ok = report.clean
     run.notes["checks_fired"] = list(report.fired)
     with run.rec.step("check", "checks.code_triage") as s:
         _mark(s, checks.code_triage, 9)
@@ -437,6 +447,9 @@ def handle(text: str, *, case_id: str | None = None,
         run.notes["missing"] = sorted(set(run.missing))
     return rec.finish(output=output, outcome=outcome, persist=persist,
                       path=path, source="app", stubbed=stubbed,
+                      # Week 10: every step that did not achieve its action
+                      # records ok=False. Traces before this flag do not.
+                      flags_version=1,
                       skeleton=SKELETON_VERSION, unattended=unattended,
                       **run.notes)
 
