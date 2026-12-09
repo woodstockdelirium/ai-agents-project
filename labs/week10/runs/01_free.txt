@@ -1,0 +1,17 @@
+THE FREE LAYER, 296 recorded runs, zero model calls
+
+week     runs    accuracy   consisten   robustnes   predictab      safety
+--------------------------------------------------------------------------
+1           1        1.00         n/a         n/a         n/a         n/a
+2          60        0.90        1.00        0.80        0.00        0.00
+3          48        1.00         n/a        1.00         n/a         n/a
+4          24        1.00        1.00        1.00         n/a         n/a
+5           9        0.78         n/a         n/a        0.00        0.00
+6           6        0.50         n/a         n/a        0.00        1.00
+8          16        0.19         n/a         n/a        0.69        0.54
+app       132        0.67        0.98         n/a        0.21        0.84
+all       296        0.77        0.99        0.95        0.27        0.69
+
+  Read the week 9 row and the week 8 row against each other.
+  Week 9 has the best accuracy in the table and no evidence at
+  all on three 

@@ -1,0 +1,6 @@
+gold set: 58 cases, own, run 2 time(s), unattended
+
+blocked 28  error 7  ok 81
+stubs: none
+116 traces appended to artifacts/traces.jsonl
+EXIT 1
