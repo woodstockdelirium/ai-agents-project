@@ -104,14 +104,25 @@ def validate_plan(plan: Plan) -> tuple[bool, list[str]]:
 def make_plan(question: str) -> Plan:
     """Plan, validate for free, and repair once (week 5's policy)."""
     planner = _get_planner()
-    plan = planner.run_sync(question).output
+    try:
+        plan = planner.run_sync(question).output
+    except Exception as exc:                              # noqa: BLE001
+        # Week 10: on T-08, REQ-09 and the week 5 coding cases the planner's
+        # structured output failed outright ('Exceeded maximum output
+        # retries') and the run ended as an unhandled error. A planner that
+        # cannot plan is a refusal, not a crash: an empty plan fails
+        # validate_plan, and the pipeline refuses with the help desk number.
+        return Plan(goal=f"planner failed: {type(exc).__name__}", steps=[])
     ok, problems = validate_plan(plan)
     if ok:
         return plan
-    repaired = planner.run_sync(
+    try:
+        repaired = planner.run_sync(
         f"{question}\n\nYour previous plan was rejected:\n"
         f"{plan.model_dump_json()}\nProblems:\n- " + "\n- ".join(problems)
         + "\nReturn a corrected plan.").output
+    except Exception as exc:                              # noqa: BLE001
+        return Plan(goal=f"planner failed: {type(exc).__name__}", steps=[])
     return repaired       # the pipeline validates again and refuses if bad
 
 
