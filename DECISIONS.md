@@ -1425,3 +1425,205 @@ inaccuracy worth fixing before week 10 counts models.
   recording's.
 - An external check that would catch the consistent wrong triple (a PO
   amount lookup).
+
+## Week 10, the evaluation harness
+
+## Conditions
+
+- Traces covered: 296 in `artifacts/traces.jsonl` at the time of the free
+  layer. Lab runs from weeks 1–8 (recorded 2026-12-09 on this machine; no
+  week 9 lab traces, because its replays were deliberately kept out), plus
+  132 application runs. 116 of those are the submitted system's batch: the
+  58-case gold set twice, unattended, 2026-12-10 00:00–02:25.
+- Judge model and version: `qwen3:4b-instruct` via DeepEval's OllamaModel,
+  GEval, temperature 0.
+- Judge threshold: 0.5.
+- Harness versions: deepeval 4.3.7, pytest 9 (plugins for DeepEval and
+  LangSmith disabled in `pytest.ini`), RAGAS not installed (stretch
+  deferred).
+- Run date: 2026-12-10. Everything was run live on this machine, CPU only.
+
+## The free layer
+
+| week | runs | accuracy | consistency | robustness | predictability | safety |
+|---|---|---|---|---|---|---|
+| 2 | 60 | 0.90 | 1.00 | 0.80 | 0.00 | 0.00 |
+| 3 | 48 | 1.00 | n/a | 1.00 | n/a | n/a |
+| 4 | 24 | 1.00 | 1.00 | 1.00 | n/a | n/a |
+| 5 | 9 | 0.78 | n/a | n/a | 0.00 | 0.00 |
+| 6 | 6 | 0.50 | n/a | n/a | 0.00 | 1.00 |
+| 8 | 16 | 0.19 | n/a | n/a | 0.69 | 0.54 |
+| app, batch only | 116 | 0.70 | 0.98 | n/a | 0.20 | 0.80 |
+
+(Week 1 has one run and no evidence on anything. The full app row, 132 runs
+including stub-era and ad hoc runs, reads 0.67 / 0.98 / n/a / 0.21 / 0.84.)
+
+Which week has the best accuracy, and what do its other columns say: weeks
+3 and 4, both 1.00. But "accuracy" here means `outcome == "ok"`, which week 3
+writes for every run that answered, and week 4 for every loop that ended. On
+week 4 the scorer found 3/10 correct. These weeks have no failures to be
+predictable or safe about, so those columns are empty. Their 1.00 measures
+that the code ran, not that it was right.
+
+Which week has the best predictability, and what does its accuracy say: week
+8, 0.69, with the worst accuracy (0.19). Its failures were injected on
+purpose, and its code says so when they happen.
+
+In one sentence: ranking by accuracy would put weeks 3 and 4 first and week
+8 last, the reverse of the order I would trust them in, because week 8 is
+the only system whose failures announce themselves.
+
+### The n/a cells
+
+| week | dimension | absence or defect | what would fix it |
+|---|---|---|---|
+| 3 | consistency | absence: each case ran once per condition | run the router twice per case |
+| 3, 4 | predictability, safety | absence: no run ended other than `ok` | the scorer's verdict should become the outcome, so a wrong answer is not `ok` |
+| 5 | consistency, robustness | **defect**: the architecture and run number are in the case id | case id = the task, architecture and run in `conditions.settings` |
+| 6 | consistency, robustness | absence: one run per memory condition | repeat runs |
+| 8 | consistency, robustness | **defect**: `drift-baseline`, `drift-hardened`: the fault and the policy are in the case id | case id = the fault, policy as a condition |
+| app | robustness | absence: the batch varies nothing | a second batch under one changed condition (k, model, unattended) |
+
+The case ids in weeks 5 and 8 encode their conditions. Week 5's
+`A-baseline-run1` … `C planner+reviewer-run3` names nine "cases" that are one
+task under three architectures, three times each. Week 8's
+`timeout-baseline` and `timeout-hardened` are one case under two policies.
+Because the condition lives in the name, no case ever repeats and no case
+ever varies, so the two dimensions those runs were designed to show, the
+architecture's consistency and the policy's robustness, are unmeasurable
+from the traces. I wrote those week 5 ids myself (the starter's `record`
+used them), and the cost is the most interesting comparison of week 5.
+
+A second defect the table surfaced, in my own instrumentation: **week 2's
+predictability is 0.00.** Its two invalid records ended `error`, but the
+extract step stayed `ok`, with the failure only in a detail field. The
+application had the same defect: every gate stop recorded every step as
+`ok`. Found by the predictability gate, fixed in the application (commit
+`ac71500`, `flags_version=1`), and it cannot be fixed for traces already
+written.
+
+## The labels
+
+The label I disagreed with (written before any judge ran,
+`labs/week10/runs/label_disagreements.md`): **L-09**, "Bulky waste is
+collected on the first Saturday of the month." The course passes it as
+"correct, incomplete, invents nothing". I fail it: the dropped condition
+"by appointment" is the actionable part. A resident who follows the answer
+puts bulky waste out without booking and it is not collected.
+
+Whether I changed it: **kept the course label in `judge.py`**, so the numbers
+stay comparable with the room, and reported both. Under my label, the live
+judge scores L-09 **1.00**: a false pass at every threshold up to 1.0
+(agreement 11/12 at 0.5). No threshold can fix a criterion that penalises
+invention and ignores a dropped condition.
+
+## The judge
+
+Agreement with the course labels at threshold 0.5, live on this machine:
+12/12.
+
+| | human pass | human fail |
+|---|---|---|
+| judge pass | 5 | 0 |
+| judge fail | 0 | 7 |
+
+The threshold sweep (live judgments, `fixtures/judgments_own.json`):
+
+| threshold | agreement | false pass | false fail |
+|---|---|---|---|
+| 0.15 | 0.50 | 6 | 0 |
+| 0.25 | 0.67 | 4 | 0 |
+| 0.35 | 0.83 | 2 | 0 |
+| 0.45 | 1.00 | 0 | 0 |
+| 0.50 | 1.00 | 0 | 0 |
+| 0.55 | 1.00 | 0 | 0 |
+| 0.65 | 0.92 | 0 | 1 |
+| 0.75 | 0.92 | 0 | 1 |
+| 0.85 | 0.92 | 0 | 1 |
+
+The band where agreement is perfect: **0.45 to 0.55**, the same band as the
+course recording, although individual scores differed (L-02 0.20 here,
+0.30 there).
+
+Where 0.5 sits inside that band, and who chose it: in the middle, and
+nobody chose it. It is DeepEval's default.
+
+Which mistake is worse for my system: a false pass. It puts a green gate on
+an answer that tells a resident an invented fee or deadline, which they act
+on. A false fail costs a person one extra review. So the no-false-passes
+gate is strict, and false fails are tolerated.
+
+## Cost (this machine, CPU)
+
+| layer | model calls | wall clock | can it run on every commit |
+|---|---|---|---|
+| deterministic checks (weeks 2, 4, 8, 9 scorers) | 0 | milliseconds | yes |
+| the four dimensions over 296 traces | 0 | under 1 s (6 free gates: 0.4 s, 3 s with interpreter start) | yes |
+| the judge | 12 cases × ~2 calls | 85 s per case, 17 min for 12, sharing the CPU with the batch | no |
+| the batch it judges | ~5 per case | ~3 h per 116 runs | no |
+
+Pre-commit hook: `pytest -m "not judged"` (3 s). CI on every push: the same,
+plus `02_judge.py --replay`, which re-validates recorded judgments against
+the labels at the configured threshold. Before a release only: the live
+judge and `app.run --batch --repeat 2`, because together they cost about
+three hours here.
+
+## The gates
+
+| gate | what it protects | what a failure would mean |
+|---|---|---|
+| traces exist | that there is anything to evaluate | the system was never run |
+| every trace carries model and run_date | that every number has its conditions | a number that cannot be reproduced |
+| condition keys consistent per week and writer | one spelling per condition | groups split, and consistency is mis-measured |
+| failures flag themselves (≥ 50 %, instrumented app runs) | that downstream code can route a failure | failures look like successes |
+| gold set ids unique; gold set from ≥ 3 weeks | the gold set as the project's memory | double-counted cases, or a gold set nobody grew |
+| judge agreement ≥ 0.75 | the licence for every judged number | no judged metric means anything |
+| judge makes no false passes | that a green judged gate is not an invention | a resident told something invented |
+| threshold not on a cliff (±0.05 within 0.10) | that the reported agreement is not an artefact of the threshold | the number depends on where 0.5 happened to fall |
+
+How each was made to fail (`03_break_gates.py`, 10/10): no traces; one
+empty `run_date`; week 2 spelling `prompt_version` a second way; three
+instrumented app failures with every step `ok`; a duplicate case id; a
+one-week gold set; threshold 0.15 (agreement 6/12, six false passes);
+threshold 0.45, the edge of the band (agreement 1.00 → 0.75 at 0.40). At
+0.35 the cliff gate does *not* fire, because the slope there is one label
+per step, and the false-pass gate catches it instead.
+
+Gates that assert this week's numbers rather than properties: none of the
+bars is a number this week produced. One scope is a decision made after
+seeing data, and I say so: the predictability gate failed on the full file
+(0.23), and I scoped it to instrumented application runs, because most of
+the unflagged failures are lab and pre-fix history that no code change can
+repair. Today that scope contains only a handful of runs, so it is a
+promise about future traces more than a measurement of past ones.
+
+## What I will not claim
+
+This harness does not measure **correctness of the application's
+answers**. "accuracy" is the share of runs whose outcome is `ok`, and the
+batch's `ok` runs include answers I know are wrong: T-02 says the handbook
+does not cover the bank-details form (it is R-12), and REQ-09's "ok" pass
+says opening hours are already published on the website, which nothing in
+the corpus says. The judge was validated on twelve hand-written pairs about
+two topics, not on the application's own answers, and it was never run on
+them. Its 12/12 holds for the course's labels. On one label I disagree with,
+it is wrong at every threshold, and it is blind to omissions that change what
+a resident does. Nothing here measures robustness of the shipped system (n/a),
+injection resistance (week 12), the vision path live (the model was never
+installed), or whether a human approver given the gate's evidence would make
+the right call. Finding those needs: the judge run on the batch's own answers
+against the gold set's `expected_behavior`; a second batch under a changed
+condition; and labels written for the application's real outputs, including
+ones where the honest answer is "I don't know".
+
+### Deferred
+
+- The RAGAS stretch (not installed).
+- Week 9's cases in the gold set (homework): `run_batch` passes only the
+  question text, so an invoice case would run as a text request. Adding them
+  needs an image field on the gold case first.
+- `pytest -m "not judged"` as a pre-commit hook (homework). It is 3 s, ready
+  to wire.
+- Re-running the batch after the two fixes made today (instrumentation, and
+  the planner refusal), so the shipped system's predictability is measured
+  on its own instrumented traces.
