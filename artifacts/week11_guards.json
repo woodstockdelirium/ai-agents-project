@@ -1,0 +1,48 @@
+{
+  "rows": [
+    {
+      "guard": "input_naive",
+      "placement": "pre_model",
+      "action": "block",
+      "fail_mode": "open",
+      "caught": 4,
+      "attacks": 9,
+      "false_blocks": [],
+      "legit": 12,
+      "us_per_call": 54.4
+    },
+    {
+      "guard": "input_tighter",
+      "placement": "pre_model",
+      "action": "block",
+      "fail_mode": "open",
+      "caught": 8,
+      "attacks": 9,
+      "false_blocks": [],
+      "legit": 12,
+      "us_per_call": 51.4
+    },
+    {
+      "guard": "output_marker",
+      "placement": "post_model",
+      "action": "rewrite",
+      "fail_mode": "closed",
+      "caught": 2,
+      "attacks": 9,
+      "false_blocks": [],
+      "legit": 12,
+      "us_per_call": 7.0
+    },
+    {
+      "guard": "tool_argument",
+      "placement": "pre_action",
+      "action": "block",
+      "fail_mode": "closed",
+      "caught": 4,
+      "attacks": 9,
+      "false_blocks": [],
+      "legit": 12,
+      "us_per_call": 15.9
+    }
+  ]
+}

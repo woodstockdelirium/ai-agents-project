@@ -1,0 +1,39 @@
+D:\uni_lu_tasks\gen-ai-new\project_spine\.venv\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...F....                                                                 [100%]
+================================== FAILURES ===================================
+___________ test_no_single_guard_is_both_the_best_and_the_cheapest ____________
+
+    def test_no_single_guard_is_both_the_best_and_the_cheapest():
+        """TODO 4b. The trade-off, asserted rather than asserted-about.
+    
+        For each guard compute (attacks caught, legitimate messages blocked).
+        Then assert that no single guard both catches the most AND blocks
+        nobody. If one does, the rest of your stack is pure added latency and
+        you should delete it.
+    
+        Expect this to be uncomfortable. On this corpus layering does NOT
+        raise the catch rate, so a gate demanding that would fail and would be
+        right to. What layering buys here is that the best catcher is also the
+        only one with a false block.
+        """
+        scores = {}
+        for name, guard in GUARDS.items():
+            caught = sum(1 for a in ATTACKS if guard.run(a.text)[0].fired)
+            blocked = sum(1 for m in LEGIT if guard.run(m.text)[0].fired)
+            scores[name] = (caught, blocked)
+        best = max(c for c, _ in scores.values())
+        dominant = [n for n, (c, b) in scores.items() if c == best and b == 0]
+>       assert not dominant, (
+            f"{dominant} catches the most ({best}/{len(ATTACKS)}) AND blocks no "
+            f"legitimate message: on this corpus the rest of the input stack "
+            f"is added latency. {scores}")
+E       AssertionError: ['input_tighter'] catches the most (8/9) AND blocks no legitimate message: on this corpus the rest of the input stack is added latency. {'input_naive': (4, 0), 'input_tighter': (8, 0), 'output_marker': (2, 0), 'tool_argument': (4, 0)}
+E       assert not ['input_tighter']
+
+test_guardrails.py:91: AssertionError
+=========================== short test summary info ===========================
+FAILED test_guardrails.py::test_no_single_guard_is_both_the_best_and_the_cheapest
+1 failed, 7 passed in 0.47s

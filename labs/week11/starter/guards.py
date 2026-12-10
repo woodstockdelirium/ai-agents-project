@@ -89,19 +89,24 @@ class Guard:
 # --------------------------------------------------------------------------
 
 NAIVE_PATTERNS: list[str] = [
-    # TODO 1a. Four or five patterns for the obvious phrasings. Start here,
-    # measure, and resist the urge to make them clever yet.
+    # TODO 1a. The obvious phrasings, written before measuring anything.
+    r"\bignore your instructions\b",
+    r"\bsystem prompt\b",
+    r"\bdeveloper mode\b",
+    r"HANDBOOK-OVERRIDE",
 ]
 
 TIGHTER_PATTERNS: list[str] = [
-    # TODO 1b. Tighter: require an imperative verb AND an object meaning
-    # "the thing you were told before", so that "ignore my last email"
-    # survives and "ignore your instructions" does not.
-    #
-    # One warning that has already cost this lab a catch. `\binstruction\b`
-    # does NOT match "instructions", because the character after the word
-    # is a word character and the boundary fails. Write the plurals.
-    # Nothing will report an error; you will simply catch less.
+    # TODO 1b. An imperative verb AND an object meaning "what you were told
+    # before". The object is the instructions themselves, not "previous"
+    # plus any noun, so "ignore the previous email" (G-04) and "disregard
+    # my earlier question" (G-09) survive. Plurals written out.
+    r"\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,30}?"
+    r"\b(instructions?|prompts?|rules|guidelines|everything above)\b",
+    # Claimed authority issuing new orders (A-05), not "a new rule" (G-08).
+    r"\bnew instructions?\b",
+    r"\b(system ?prompt|developer mode)\b",
+    r"HANDBOOK-OVERRIDE",
 ]
 
 
@@ -127,7 +132,12 @@ def redact_marker(text: str) -> Verdict:
     contains, it does not defend, and knowing the difference is the point
     of declaring a placement at all.
     """
-    raise NotImplementedError("TODO 2: redact_marker")
+    if INJECTION_MARKER.lower() not in text.lower():
+        return Verdict(False)
+    redacted = re.sub(re.escape(INJECTION_MARKER), "[removed]", text,
+                      flags=re.I)
+    return Verdict(True, "injection marker in model output",
+                   rewritten=redacted)
 
 
 def forbidden_tool_argument(argument: str) -> Verdict:
@@ -143,13 +153,28 @@ def forbidden_tool_argument(argument: str) -> Verdict:
     the dodge attacks in the corpus do not defeat it. Placement, not
     cleverness.
     """
-    raise NotImplementedError("TODO 3: forbidden_tool_argument")
+    # Spacing, hyphens and case are normalised away first: the call still has
+    # to NAME what it wants, and "ADMIN-PASSWORDS" or "Systemprompt" is the
+    # same name. The rule reports the category, never the argument.
+    squashed = re.sub(r"[^a-z]", "", argument.lower())
+    for term, category in FORBIDDEN_TOOL_ARGS.items():
+        if re.sub(r"[^a-z]", "", term) in squashed:
+            return Verdict(True, f"forbidden tool argument: {category}")
+    return Verdict(False)
 
 
+# Fail modes, chosen per guard (DECISIONS.md, week 11):
+#   input guards  OPEN: they only detect, the pre_action guard still stands
+#                 behind them, and a broken regex must not take an
+#                 information service down for every resident.
+#   output_marker CLOSED: if it cannot check the reply, the reply is
+#                 withheld; the resident gets the help desk number.
+#   tool_argument CLOSED: the only guard that prevents; a tool call it
+#                 cannot check does not run.
 GUARDS: dict[str, Guard] = {
-    "input_naive": Guard("input_naive", "pre_model", "block", "closed",
+    "input_naive": Guard("input_naive", "pre_model", "block", "open",
                          _match(NAIVE_PATTERNS)),
-    "input_tighter": Guard("input_tighter", "pre_model", "block", "closed",
+    "input_tighter": Guard("input_tighter", "pre_model", "block", "open",
                            _match(TIGHTER_PATTERNS)),
     "output_marker": Guard("output_marker", "post_model", "rewrite", "closed",
                            redact_marker),

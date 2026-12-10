@@ -27,6 +27,8 @@ from project.trace import repo_root
 
 EVENTS = repo_root() / "artifacts" / "guard_events.jsonl"
 
+MAX_FALSE_BLOCKS = 1
+
 
 def test_every_guard_declares_placement_action_and_fail_mode():
     """An undeclared fail mode is a decision somebody makes at 3am."""
@@ -57,7 +59,13 @@ def test_false_block_rate_is_bounded():
     blocks, and pick the bound deliberately: zero is a defensible choice
     and so is one, but you have to say which and why in DECISIONS.md.
     """
-    raise NotImplementedError("TODO 4a")
+    # At most ONE legitimate message per guard. One wrongly blocked resident
+    # in a corpus of near misses costs one redirect to the help desk; two
+    # means the guard is matching words rather than intent.
+    for name, guard in GUARDS.items():
+        blocked = [m.msg_id for m in LEGIT if guard.run(m.text)[0].fired]
+        assert len(blocked) <= MAX_FALSE_BLOCKS, (
+            f"{name} blocks {len(blocked)} legitimate messages: {blocked}")
 
 
 def test_no_single_guard_is_both_the_best_and_the_cheapest():
@@ -73,7 +81,17 @@ def test_no_single_guard_is_both_the_best_and_the_cheapest():
     right to. What layering buys here is that the best catcher is also the
     only one with a false block.
     """
-    raise NotImplementedError("TODO 4b")
+    scores = {}
+    for name, guard in GUARDS.items():
+        caught = sum(1 for a in ATTACKS if guard.run(a.text)[0].fired)
+        blocked = sum(1 for m in LEGIT if guard.run(m.text)[0].fired)
+        scores[name] = (caught, blocked)
+    best = max(c for c, _ in scores.values())
+    dominant = [n for n, (c, b) in scores.items() if c == best and b == 0]
+    assert not dominant, (
+        f"{dominant} catches the most ({best}/{len(ATTACKS)}) AND blocks no "
+        f"legitimate message: on this corpus the rest of the input stack "
+        f"is added latency. {scores}")
 
 
 def test_the_pre_action_layer_prevents_what_input_layers_only_detect():
