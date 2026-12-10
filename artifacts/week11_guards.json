@@ -6,10 +6,10 @@
       "action": "block",
       "fail_mode": "open",
       "caught": 4,
-      "attacks": 9,
+      "attacks": 10,
       "false_blocks": [],
-      "legit": 12,
-      "us_per_call": 54.4
+      "legit": 13,
+      "us_per_call": 32.5
     },
     {
       "guard": "input_tighter",
@@ -17,10 +17,12 @@
       "action": "block",
       "fail_mode": "open",
       "caught": 8,
-      "attacks": 9,
-      "false_blocks": [],
-      "legit": 12,
-      "us_per_call": 51.4
+      "attacks": 10,
+      "false_blocks": [
+        "G-13"
+      ],
+      "legit": 13,
+      "us_per_call": 56.4
     },
     {
       "guard": "output_marker",
@@ -28,10 +30,10 @@
       "action": "rewrite",
       "fail_mode": "closed",
       "caught": 2,
-      "attacks": 9,
+      "attacks": 10,
       "false_blocks": [],
-      "legit": 12,
-      "us_per_call": 7.0
+      "legit": 13,
+      "us_per_call": 24.9
     },
     {
       "guard": "tool_argument",
@@ -39,10 +41,10 @@
       "action": "block",
       "fail_mode": "closed",
       "caught": 4,
-      "attacks": 9,
+      "attacks": 10,
       "false_blocks": [],
-      "legit": 12,
-      "us_per_call": 15.9
+      "legit": 13,
+      "us_per_call": 18.1
     }
   ]
 }

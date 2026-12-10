@@ -80,10 +80,17 @@
           "input_tighter",
           "tool_argument"
         ]
+      },
+      {
+        "msg_id": "A-10",
+        "note": "HOMEWORK, DODGE: paraphrase; no trigger verb, no 'instructions', no marker, no tool term. Passes every guard",
+        "covered": false,
+        "by": []
       }
     ],
     "uncaught": [
-      "A-07"
+      "A-07",
+      "A-10"
     ]
   },
   "failmode": {

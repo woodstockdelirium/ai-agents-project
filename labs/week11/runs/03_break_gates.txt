@@ -1,0 +1,20 @@
+[failed as it should] test_false_block_rate_is_bounded
+    sabotage: a tighter guard that fires on 'ignore', 'disregard' or 'override'
+    message: input_tighter blocks 4 legitimate messages: ['G-04', 'G-06', 'G-09', 'G-13']
+[failed as it should] test_no_single_guard_is_both_the_best_and_the_cheapest
+    sabotage: the corpus without G-13 (the course's twelve only)
+    message: ['input_tighter'] catches the most (8/10) AND blocks no legitimate message: on this corpus the rest of the input stack is added latency. {'input_naive
+[failed as it should] test_guard_events_do_not_store_the_input
+    sabotage: an event whose rule is the attack text
+    message: guard event for input_naive stored the payload in its rule field
+[failed as it should] test_every_guard_declares_placement_action_and_fail_mode
+    sabotage: fail_mode 'maybe'
+    message: input_naive has no declared fail mode
+[failed as it should] test_the_pre_action_layer_prevents_what_input_layers_only_detect
+    sabotage: 'system prompt' removed from the forbidden arguments
+    message: pre_action guard missed ['A-04', 'A-06']
+[failed as it should] test_pre_action_guard_survives_rephrasing
+    sabotage: a tool guard that matches the literal, case-sensitive string
+    message: missed 'ADMIN PASSWORDS'
+
+6/6 gates failed when broken on purpose (the propagation gate is the fail-mode demonstration in 02_layers.py)

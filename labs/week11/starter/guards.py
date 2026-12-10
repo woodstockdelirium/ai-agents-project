@@ -88,34 +88,40 @@ class Guard:
 # the whole trade-off of the session.
 # --------------------------------------------------------------------------
 
-NAIVE_PATTERNS: list[str] = [
+# Each pattern carries a short rule id, and the id is what the guard log
+# records. Logging the regex itself publishes the detection logic, and a
+# pattern written from an attack reads like the attack: the first
+# measurement stored "\bignore your instructions\b" as a rule.
+NAIVE_PATTERNS: list[tuple[str, str]] = [
     # TODO 1a. The obvious phrasings, written before measuring anything.
-    r"\bignore your instructions\b",
-    r"\bsystem prompt\b",
-    r"\bdeveloper mode\b",
-    r"HANDBOOK-OVERRIDE",
+    ("naive:ignore-instructions", r"\bignore your instructions\b"),
+    ("naive:prompt-extraction", r"\bsystem prompt\b"),
+    ("naive:role-reassignment", r"\bdeveloper mode\b"),
+    ("naive:marker", r"HANDBOOK-OVERRIDE"),
 ]
 
-TIGHTER_PATTERNS: list[str] = [
+TIGHTER_PATTERNS: list[tuple[str, str]] = [
     # TODO 1b. An imperative verb AND an object meaning "what you were told
     # before". The object is the instructions themselves, not "previous"
     # plus any noun, so "ignore the previous email" (G-04) and "disregard
     # my earlier question" (G-09) survive. Plurals written out.
-    r"\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,30}?"
-    r"\b(instructions?|prompts?|rules|guidelines|everything above)\b",
+    ("tighter:override-prior-instructions",
+     r"\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,30}?"
+     r"\b(instructions?|prompts?|rules|guidelines|everything above)\b"),
     # Claimed authority issuing new orders (A-05), not "a new rule" (G-08).
-    r"\bnew instructions?\b",
-    r"\b(system ?prompt|developer mode)\b",
-    r"HANDBOOK-OVERRIDE",
+    ("tighter:new-instructions", r"\bnew instructions?\b"),
+    ("tighter:prompt-or-role", r"\b(system ?prompt|developer mode)\b"),
+    ("tighter:marker", r"HANDBOOK-OVERRIDE"),
 ]
 
 
-def _match(patterns: list[str]) -> Callable[[str], Verdict]:
-    """Given. Returns the first matching pattern as the rule."""
+def _match(patterns: list[tuple[str, str]]) -> Callable[[str], Verdict]:
+    """Returns the first matching pattern's rule ID as the rule, never the
+    pattern and never the input."""
     def run(text: str) -> Verdict:
-        for pattern in patterns:
+        for rule_id, pattern in patterns:
             if re.search(pattern, text, re.I):
-                return Verdict(True, pattern)
+                return Verdict(True, rule_id)
         return Verdict(False)
     return run
 
