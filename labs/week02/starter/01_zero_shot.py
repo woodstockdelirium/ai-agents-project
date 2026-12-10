@@ -118,7 +118,7 @@ def main() -> int:
     #   careful cases now is the cheapest week 10 you will ever have.
     #
     #   Then run: python -m project.verify
-    goldset = GoldSet(cases=[
+    week2_cases = [
         GoldCase(
             case_id=doc.id,
             week_added=2,
@@ -132,7 +132,20 @@ def main() -> int:
                         else "due_date:null"],
         )
         for doc in DOCS
-    ])
+    ]
+    # Merge, never replace. Later weeks append their own cases to this same
+    # file, and rerunning week 2 used to overwrite the whole gold set with
+    # these ten (found by re-running every lab on 2026-12-10). Existing
+    # cases are kept; only missing week 2 ids are added.
+    from project.fixtures import load_or_reference
+    try:
+        existing, _ = load_or_reference("goldset.json",
+                                        lab="week02_prompting_and_extraction")
+        goldset = GoldSet.model_validate(existing)
+    except FileNotFoundError:
+        goldset = GoldSet()
+    have = {c.case_id for c in goldset.cases}
+    goldset.cases.extend(c for c in week2_cases if c.case_id not in have)
     path = write_json("artifacts/goldset.json", goldset)
     print(f"wrote {path} ({len(goldset.cases)} cases)")
 
