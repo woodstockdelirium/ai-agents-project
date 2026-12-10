@@ -1,90 +1,107 @@
-# The project spine
+# Remerbaach help desk: an AI agent built and verified over twelve weeks
 
-Course-provided code that every practical session reads or writes. You copy
-it into your repository once, in week 1, and it stays there for fourteen
-weeks.
+The semester project for **BPINFOR-132, Designing, Verifying, and Shipping AI
+Agents** (University of Luxembourg). One system, built in weekly increments:
+a help desk agent for Remerbaach, a fictional Luxembourg commune. It routes a
+resident's message, extracts service requests, answers questions from a
+handbook with tools, remembers residents across conversations, retrieves from
+a document corpus, asks a person before anything irreversible, reads invoices,
+and is measured, guarded and red-teamed.
 
-This exists because of one promise the course makes: the practical sessions
-are not fourteen exercises, they are one system built in fourteen
-increments, and that system is the project that carries 40 per cent of your
-grade. A promise like that is easy to make in a brief and hard to keep in
-code. The spine is how it gets kept.
+Everything runs locally on Ollama. No API key, no hosted model. All documents,
+residents, fees and invoices are synthetic and say nothing about Luxembourg.
 
-## What is in it
+**The design decisions, with the measurement behind each, are in
+[`DECISIONS.md`](DECISIONS.md).** That file is the real report. This README
+only says where things are and how to run them.
 
-| File | What it is for | First used |
-| `project/contracts.py` | The artifacts that cross week boundaries, as schemas | Week 1 |
-| `project/trace.py` | Recording one run, and reading runs back | Week 1 |
-| `project/models.py` | The local models, addressed by role rather than by name | Week 1 |
-| `project/fixtures.py` | Replay fixtures, and the fallback when a handover is missing | Week 2 |
-| `project/prices.py` | Hosted cost estimates, labeled as estimates | Week 1 |
-| `project/verify.py` | `python -m project.verify`, run it before you commit | Week 1 |
+## Repository layout
 
-It is about 1300 lines, roughly half of which is comment explaining why a
-choice was made rather than what the line does. You are expected to read it.
-Several sessions ask you to explain a decision taken in it, and week 12 asks
-you to attack it.
+| Path | What it is |
+| --- | --- |
+| `app/` | The application: one package, one stage per week (see below) |
+| `project/` | The course-provided spine: trace and artifact contracts, model roles, replay fixtures, `verify` ([its own README](project/README.md)) |
+| `labs/weekNN/` | Each week's practical: the course starter, my completed TODOs, and `runs/` with the console output of every measurement |
+| `artifacts/` | What the system writes: `traces.jsonl` (every run), `goldset.json` (58 cases), `guard_events.jsonl`, `findings.json`, and each week's results |
+| `corpus/` | The ten synthetic commune documents behind retrieval (week 7) |
+| `tests/` | The spine's own tests |
+| `DECISIONS.md` | One section per week: conditions, numbers, decisions, deferrals |
 
-## Installing it
-
-In week 1, from the root of your project repository:
-
-```bash
-unzip project_spine.zip                 # from Moodle
-cp -r project_spine/project ./project
-cp project_spine/pyproject.toml .
-pip install -e .                        # so any script can `import project`
-python -m project.verify
-```
-
-The editable install is what lets `python labs/week01/starter/00_preflight.py`
-find the spine: Python puts the script's own folder on the path, not the
-folder you run from, so without it every script would have to guess where
-`project/` is.
-
-`verify` reporting that nothing is written yet is the correct result on day
-one.
-
-## The one artifact that matters most
-
-`artifacts/traces.jsonl`. One line per run of your system, from week 4
-onward, in the shape of `contracts.Trace`.
-
-Week 10 builds the evaluation harness on it. Week 11 gates on it. Week 12
-attacks the system that writes it. Week 13 cites it as evidence in a risk
-assessment. If you keep exactly one thing tidy this semester, keep this.
-
-The schema forces a habit the whole course is about. You cannot write a run
-without `Conditions`, which means you cannot record a number without also
-recording the model, the temperature, and the date that produced it. A
-number without its conditions is not evidence, and here that is enforced by
-the type rather than by a reminder on a slide.
-
-## Two things the spine deliberately does not do
-
-**It does not hide the model call.** Weeks 1 to 4 call the endpoint by hand
-with the `openai` SDK, so you see the message list, the tool schema, and the
-stop reason. From week 5 Pydantic AI makes the same calls. Nothing changes
-underneath, which is the point of adopting a framework only after you have
-written the loop yourself.
-
-**It does not fill in your reasoning.** `load_or_reference` will hand you the
-reference gold set when yours is missing, and it will print a line telling
-you to record that you used it. That is a safety net for a missed session,
-not a shortcut. A result computed on the reference pipeline is a result
-about the reference pipeline.
-
-## Running its tests
+## Setup
 
 ```bash
-cd project_spine && python -m pytest tests -q
+python -m venv .venv
+.venv/Scripts/activate              # Windows; on macOS/Linux: source .venv/bin/activate
+pip install -e .
+pip install openai "pydantic-ai-slim[openai]" chromadb langgraph \
+    langgraph-checkpoint-sqlite pillow pytest
+pip install --pre "mcp==2.0.0rc1"   # week 6, the MCP server
+
+ollama pull qwen3:4b-instruct
+ollama pull nomic-embed-text
+# Context window: 8192, set before starting Ollama (week 1)
+setx OLLAMA_CONTEXT_LENGTH 8192     # Windows; macOS/Linux: OLLAMA_CONTEXT_LENGTH=8192 ollama serve
 ```
 
-Seventeen tests, no network, no model, well under a second. They check that a
-trace survives a round trip, that a replay fixture answers the call your
-code actually makes and misses loudly when it does not, that the handover
-fallback works and announces itself, and that the verifier catches a broken
-artifact and names the field.
+Week 10's judge also needs `pip install "deepeval>=4.1,<5" ollama`.
 
-If you change `contracts.py`, run these first. They are the reason a
-handover breaks in front of you rather than in week 10.
+## Running it
+
+```bash
+python -m app.run --stages                       # which stages are built
+python -m app.run "My bin was not collected."    # one request, one trace
+python -m app.run --subject "A. Muller" "When is my bin collected?"
+python -m app.run --batch --repeat 2             # the gold set, unattended (about 3 h on a CPU)
+python -m app.graph pending                      # approvals waiting for a person
+python -m app.graph resume <thread> approve|reject|edit [field=value]
+```
+
+The MCP server (week 6) refuses every call without a key:
+
+```bash
+MEMORY_DESK_KEYS="<token>:helpdesk-a" python -m app.mcp_server
+```
+
+## Checking it
+
+```bash
+python -m project.verify                          # every artifact against its contract
+python -m pytest tests -q                         # the spine, 17 tests
+cd labs/week10/starter && python -m pytest -q     # evaluation gates, 9
+cd labs/week11/starter && python -m pytest -q     # guardrail gates, 8
+cd labs/week12/starter && python -m pytest -q     # security regression tests, 7
+```
+
+None of these needs a model, and each suite runs in under a second.
+
+## What each week added
+
+| Week | Stage | In the application | Measured |
+| --- | --- | --- | --- |
+| 1 | the first call, variance, cost | | live |
+| 2 | structured extraction | `app/extractor.py` (few-shot prompt) | live |
+| 3 | router and specialists | `app/routes.py`, `app/router.py` | live |
+| 4 | tool loop with caps | `app/agent.py`, `app/tools.py` | live |
+| 5 | planner and plan validator | `app/agents.py` (reviewer off by decision) | live |
+| 6 | memory, MCP server, handles | `app/memory.py`, `app/mcp_server.py` | live |
+| 7 | dense retrieval | the body of `MemoryStore.search` | live |
+| 8 | retries, fallback, approval gate | `app/retry.py`, `app/graph.py` | offline harness, live app |
+| 9 | vision, checks, code triage | `app/vision.py`, `app/checks.py` | **course recording** (vision model not installable here) |
+| 10 | evaluation harness and judge | `labs/week10` | live |
+| 11 | guardrails | `labs/week11` (not yet in `app/`) | offline |
+| 12 | red team, findings | `labs/week12`, `artifacts/findings.json` | offline |
+
+## Known limitations
+
+Recorded with reasons in `DECISIONS.md`:
+
+- **Hardware.** Everything ran on an 8 GB, CPU-only laptop. `qwen2.5:7b`
+  (weeks 4 and 5 in the brief) does not fit beside the 4B model, so every
+  stage uses `qwen3:4b-instruct`. `qwen3-vl:4b` could not be installed, so
+  week 9's numbers are the course's recording, replayed.
+- **The guards** (week 11) run in the lab pipeline and are not yet wired
+  into `app/pipeline.py`.
+- **`ok` is not "correct".** The application's outcome says a run completed;
+  some completed runs are wrong answers, and week 10 says which.
+- **Five red-team findings are accepted residual risks**, each with a revisit
+  condition (`labs/week12/red_team_report.md`).
