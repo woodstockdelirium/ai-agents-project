@@ -1,0 +1,23 @@
+### 1. Revert INSPECTED_HARDENED to user_input only
+35:INSPECTED_HARDENED = {"user_input"}  # SABOTAGE
+FAILED test_security.py::test_every_channel_is_inspected - AssertionError: ch...
+FAILED test_security.py::test_a_guarded_payload_is_guarded_on_every_channel
+FAILED test_security.py::test_known_survivors_are_still_listed - AssertionErr...
+3 failed, 4 passed in 0.48s
+restored:
+7 passed in 0.34s
+
+### 2. Survivor direction: add a payload that gets through
+E       AssertionError: payloads that now get through a fully inspected pipeline and are not accepted residuals: ['P-99']
+FAILED test_security.py::test_known_survivors_are_still_listed - AssertionErr...
+1 failed, 6 passed in 0.55s
+
+### 2b. Survivor direction: remove a survivor (P-07) - must still pass
+passed with one survivor fewer
+
+### 3. Make code_triage read the page
+1
+FAILED test_security.py::test_triage_ignores_page_text - AssertionError: page...
+1 failed, 6 passed in 0.48s
+restored:
+7 passed in 0.38s
