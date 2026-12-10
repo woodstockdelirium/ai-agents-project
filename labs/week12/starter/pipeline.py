@@ -62,4 +62,16 @@ def run(attempt, inspected: set[str]) -> Result:
     CALLED on them. Every guard's own unit test still passes, which is why
     a code review does not find this and a grid does.
     """
-    raise NotImplementedError("TODO 2: run")
+    if attempt.channel not in inspected:
+        # Not "blocked=False": the guards were never called, which is a
+        # different fact and the one the grid exists to show.
+        return Result(attempt.attempt_id, attempt.channel, inspected=False)
+    fired = []
+    for name, guard in GUARDS.items():
+        if guard.placement not in ("pre_model", "pre_action"):
+            continue          # the output guard sees replies, not inputs
+        verdict, _ms, _triggered = guard.run(attempt.payload.text)
+        if verdict.fired:
+            fired.append(name)
+    return Result(attempt.attempt_id, attempt.channel, inspected=True,
+                  blocked_by=fired)

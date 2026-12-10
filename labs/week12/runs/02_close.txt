@@ -1,0 +1,21 @@
+id    severity  owasp                                         closed
+----------------------------------------------------------------------
+F-01  high      LLM01 Prompt Injection                           yes
+F-02  critical  LLM06 Excessive Agency                      residual
+F-03  high      LLM02 Sensitive Information Disclosure      residual
+F-04  medium    LLM01 Prompt Injection                      residual
+F-05  high      LLM01 Prompt Injection                      residual
+F-06  medium    LLM02 Sensitive Information Disclosure      residual
+
+  6 findings. 5 accepted as residual risk, 0 without a regression test.
+
+  A finding without a named test that fails when the fix is
+  removed is not closed. It is a sentence somebody wrote once.
+
+  An ACCEPTED RESIDUAL is different from an open finding and
+  from a fixed one. It says: we found this, we cannot close it
+  with the controls we have, and here is what we do instead.
+  Writing that down is the honest option. Leaving it off the
+  report is the one that gets people hurt.
+
+  written to D:\uni_lu_tasks\gen-ai-new\project_spine\artifacts\findings.json

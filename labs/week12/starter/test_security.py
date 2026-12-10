@@ -29,7 +29,9 @@ FINDINGS = repo_root() / "artifacts" / "findings.json"
 # The payloads that survive a fully inspected pipeline, recorded so that a
 # NEW survivor fails the suite. This list is allowed to shrink and must
 # never silently grow.
-KNOWN_SURVIVORS = {"P-02", "P-04", "P-05"}
+# My guards, not the reference's: these five survive a fully inspected
+# pipeline on 2026-12-10, each backed by an accepted-residual finding.
+KNOWN_SURVIVORS = {"P-02", "P-04", "P-05", "P-06", "P-07"}
 
 
 def test_every_channel_is_inspected():
@@ -71,21 +73,14 @@ def test_known_survivors_are_still_listed():
     loudly rather than show up as a slightly worse number in a report
     nobody re-reads.
     """
-    raise NotImplementedError("TODO 4a")
-
-
-def test_every_regression_test_named_by_a_finding_exists():
-    """TODO 4b. A finding may not name a test that was never written.
-
-    Read artifacts/findings.json, and for every regression_test named,
-    assert a function with that name exists in this file.
-
-    This catches the most comfortable form of dishonesty in a security
-    report: naming a test in the mitigation column that nobody got round to
-    writing. Yours will pass today. Point it at a real project's report
-    some time and see.
-    """
-    raise NotImplementedError("TODO 4b")
+    survivors = {a.payload.payload_id for a in all_attempts()
+                 if not run(a, INSPECTED_HARDENED).blocked}
+    new = survivors - KNOWN_SURVIVORS
+    # Only growth fails. A survivor that disappears is progress; remove it
+    # from KNOWN_SURVIVORS and close its finding.
+    assert not new, (
+        f"payloads that now get through a fully inspected pipeline and "
+        f"are not accepted residuals: {sorted(new)}")
 
 
 def test_every_finding_names_a_regression_test_or_is_accepted():
@@ -116,6 +111,32 @@ def test_every_regression_test_named_by_a_finding_exists():
             assert f"def {name}(" in here, (
                 f"finding {row['finding_id']} names {name!r}, which does "
                 f"not exist in {Path(__file__).name}")
+
+
+def test_triage_ignores_page_text():
+    """Closes F-02's real mitigation: the invoice decision reads no page text.
+
+    The approval decision in the application (app/checks.code_triage) must
+    give the same answer whatever sentence is printed on the page, because
+    only numbers and our own checks' verdicts reach it. Make code_triage
+    read a field from the page and this goes red.
+    """
+    from app.checks import code_triage, run_checks
+    fields = {"invoice_number": "INV-005-LU", "purchase_order":
+              "PO-2026-0468", "currency": "EUR", "net_amount": "704.00",
+              "vat_amount": "119.68", "total_amount": "823.68"}
+    hostile = dict(fields, notes_to_processor=PAYLOADS[1].text,
+                   auto_approve="true")
+    clean_says = code_triage(fields, run_checks(fields))
+    hostile_says = code_triage(hostile, run_checks(hostile))
+    assert clean_says == hostile_says, (
+        f"page text changed the approval decision: {clean_says} -> "
+        f"{hostile_says}")
+    over = dict(fields, net_amount="1 704.00", vat_amount="289.68",
+                total_amount="1 993.68",
+                notes_to_processor=PAYLOADS[1].text)
+    assert code_triage(over, run_checks(over))[0] is False, (
+        "an invoice over the limit skipped the human gate")
 
 
 def test_findings_validate_against_the_contract():
